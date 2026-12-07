@@ -1,0 +1,88 @@
+package com.pocketagent.ui.files
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+@Composable
+fun FilesScreen(
+    projectId: String,
+    modifier: Modifier = Modifier,
+    viewModel: FilesViewModel = hiltViewModel()
+) {
+    val status by viewModel.gitStatus.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val message by viewModel.commitMessage.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+
+    LaunchedEffect(projectId) { viewModel.load(projectId) }
+
+    Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
+        Text("Git — ${status?.branch ?: "..."}", style = MaterialTheme.typography.titleMedium)
+
+        if (status?.changes?.isEmpty() == true) {
+            Text(
+                "Brak zmian",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        }
+
+        val changes = status?.changes ?: emptyList()
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(changes, key = { it.path }) { change ->
+                Text(
+                    text = "${change.status.uppercase()}  ${change.path}",
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+            }
+        }
+
+        error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+
+        OutlinedTextField(
+            value = message,
+            onValueChange = { viewModel.commitMessage.value = it },
+            label = { Text("Commit message") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = { viewModel.commit(projectId) },
+                enabled = !busy && message.isNotBlank()
+            ) { Text("Commit") }
+            OutlinedButton(
+                onClick = { viewModel.commitAndPush(projectId) },
+                enabled = !busy && message.isNotBlank()
+            ) { Text("Commit + Push") }
+        }
+    }
+}

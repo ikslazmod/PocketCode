@@ -1,0 +1,26 @@
+package com.pocketagent.di
+
+import com.pocketagent.data.repo.GitRepositoryImpl
+import com.pocketagent.data.repo.ProjectRepositoryImpl
+import com.pocketagent.data.repo.SettingsRepositoryImpl
+import com.pocketagent.domain.repo.GitRepository
+import com.pocketagent.domain.repo.ProjectRepository
+import com.pocketagent.domain.repo.SettingsRepository
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+
+    @Binds
+    abstract fun bindProjectRepository(impl: ProjectRepositoryImpl): ProjectRepository
+
+    @Binds
+    abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
+
+    @Binds
+    abstract fun bindGitRepository(impl: GitRepositoryImpl): GitRepository
+}
