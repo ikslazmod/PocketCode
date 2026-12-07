@@ -4,7 +4,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,8 +48,7 @@ fun TerminalScreen(
 
     Column(modifier = modifier
         .fillMaxSize()
-        .statusBarsPadding()
-        .navigationBarsPadding()) {
+        .statusBarsPadding()) {
         // Pasek sesji (F-81)
         Row(modifier = Modifier
             .fillMaxWidth()

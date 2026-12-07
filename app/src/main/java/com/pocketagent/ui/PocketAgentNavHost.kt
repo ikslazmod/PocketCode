@@ -1,7 +1,9 @@
 package com.pocketagent.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
@@ -11,7 +13,6 @@ import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,7 +57,6 @@ fun PocketAgentNavHost() {
 
         composable("project/{projectId}/chat") { backStackEntry ->
             ProjectTabs(navController, backStackEntry) {
-                // Ekrany konsumują insety same (statusBars/navigationBars/ime) — bez scaffold padding
                 ChatScreen(viewModel = hiltViewModel(), modifier = Modifier)
             }
         }
@@ -97,23 +97,25 @@ private fun ProjectTabs(
     )
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                tabs.forEach { (route, label, icon) ->
-                    NavigationBarItem(
-                        selected = currentRoute == route,
-                        onClick = {
-                            navController.navigate(route) {
-                                popUpTo("project/$projectId/chat") { inclusive = false }
-                                launchSingleTop = true
-                            }
-                        },
-                        icon = { Icon(icon, contentDescription = label) },
-                        label = { Text(label) }
-                    )
-                }
+    // Column zamiast Scaffold: content rezerwuje miejsce na bottomBar przez weight(1f).
+    // imePadding na całej kolumnie — przy otwartej klawiaturze input siada tuż nad nią,
+    // a nie nad bottomBarem.
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
+        Box(modifier = Modifier.weight(1f)) { content() }
+        NavigationBar {
+            tabs.forEach { (route, label, icon) ->
+                NavigationBarItem(
+                    selected = currentRoute == route,
+                    onClick = {
+                        navController.navigate(route) {
+                            popUpTo("project/$projectId/chat") { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    },
+                    icon = { Icon(icon, contentDescription = label) },
+                    label = { Text(label) }
+                )
             }
         }
-    ) { content() }
+    }
 }
