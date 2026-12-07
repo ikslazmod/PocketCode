@@ -1,45 +1,73 @@
 package com.pocketagent.ui.settings
 
+import android.os.Build
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pocketagent.domain.model.LlmProvider
 
+private val themeOptions = listOf(
+    "system" to "Systemowy",
+    "light" to "Jasny",
+    "dark" to "Ciemny"
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel) {
+fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
     val provider by viewModel.provider.collectAsStateWithLifecycle()
     val apiKey by viewModel.apiKey.collectAsStateWithLifecycle()
     val baseUrl by viewModel.baseUrl.collectAsStateWithLifecycle()
     val model by viewModel.model.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val dynamicColor by viewModel.dynamicColor.collectAsStateWithLifecycle()
 
-    var expanded by remember { mutableStateOf(false) }
+    var providerExpanded by remember { mutableStateOf(false) }
+    var themeExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Ustawienia") }) }
+        topBar = {
+            TopAppBar(
+                title = { Text("Ustawienia") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć")
+                    }
+                }
+            )
+        }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -48,62 +76,111 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-        Text("Dostawca LLM", style = MaterialTheme.typography.titleMedium)
+            Text("Dostawca LLM", style = MaterialTheme.typography.titleMedium)
 
-        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-            OutlinedTextField(
-                value = provider.displayName,
-                onValueChange = {},
-                readOnly = true,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-            )
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                LlmProvider.entries.forEach { p ->
-                    DropdownMenuItem(
-                        text = { Text(p.displayName) },
-                        onClick = {
-                            viewModel.selectProvider(p)
-                            expanded = false
-                        }
-                    )
+            ExposedDropdownMenuBox(expanded = providerExpanded, onExpandedChange = { providerExpanded = it }) {
+                OutlinedTextField(
+                    value = provider.displayName,
+                    onValueChange = {},
+                    readOnly = true,
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(providerExpanded) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                )
+                ExposedDropdownMenu(expanded = providerExpanded, onDismissRequest = { providerExpanded = false }) {
+                    LlmProvider.entries.forEach { p ->
+                        DropdownMenuItem(
+                            text = { Text(p.displayName) },
+                            onClick = {
+                                viewModel.selectProvider(p)
+                                providerExpanded = false
+                            }
+                        )
+                    }
                 }
             }
-        }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
-        Text("Klucz API (zapisywany zaszyfrowanie w Keystore)", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = apiKey,
-            onValueChange = { viewModel.saveApiKey(it) },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("sk-...") },
-            singleLine = true
-        )
+            Text("Klucz API (zapisywany zaszyfrowanie w Keystore)", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = apiKey,
+                onValueChange = { viewModel.saveApiKey(it) },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("sk-...") },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                singleLine = true
+            )
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
-        Text("Endpoint", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = baseUrl,
-            onValueChange = { viewModel.saveEndpoint(it, model) },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(provider.defaultBaseUrl) },
-            singleLine = true
-        )
-        OutlinedTextField(
-            value = model,
-            onValueChange = { viewModel.saveEndpoint(baseUrl, it) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            placeholder = { Text(provider.defaultModel) },
-            label = { Text("Model") },
-            singleLine = true
-        )
+            Text("Endpoint", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = baseUrl,
+                onValueChange = { viewModel.saveEndpoint(it, model) },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(provider.defaultBaseUrl) },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = model,
+                onValueChange = { viewModel.saveEndpoint(baseUrl, it) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                placeholder = { Text(provider.defaultModel) },
+                label = { Text("Model") },
+                singleLine = true
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+
+            Text("Wygląd", style = MaterialTheme.typography.titleMedium)
+            ExposedDropdownMenuBox(expanded = themeExpanded, onExpandedChange = { themeExpanded = it }) {
+                OutlinedTextField(
+                    value = themeOptions.firstOrNull { it.first == themeMode }?.second ?: "Systemowy",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Motyw") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(themeExpanded) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                )
+                ExposedDropdownMenu(expanded = themeExpanded, onDismissRequest = { themeExpanded = false }) {
+                    themeOptions.forEach { (value, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = {
+                                viewModel.setThemeMode(value)
+                                themeExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Dynamic color", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Kolory z tapety (Material You). Wyłącza paletę PocketCode.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = dynamicColor, onCheckedChange = { viewModel.setDynamicColor(it) })
+                }
+            }
         }
     }
 }

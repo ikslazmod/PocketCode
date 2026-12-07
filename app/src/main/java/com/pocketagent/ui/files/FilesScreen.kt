@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -41,6 +42,10 @@ fun FilesScreen(
     Column(modifier = modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
         Text("Git — ${status?.branch ?: "..."}", style = MaterialTheme.typography.titleMedium)
 
+        if (busy) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        }
+
         if (status?.changes?.isEmpty() == true) {
             Text(
                 "Brak zmian",
@@ -69,6 +74,7 @@ fun FilesScreen(
             value = message,
             onValueChange = { viewModel.commitMessage.value = it },
             label = { Text("Commit message") },
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth()
         )
         Row(

@@ -2,6 +2,7 @@ package com.pocketagent.data.repo
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -28,6 +29,8 @@ class SettingsRepositoryImpl @Inject constructor(
     private val dataStore: DataStore<Preferences> get() = context.settingsDataStore
 
     private val KEY_PROVIDER = stringPreferencesKey("llm_provider")
+    private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+    private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     private fun keyBaseUrl(p: String) = stringPreferencesKey("base_url_$p")
     private fun keyModel(p: String) = stringPreferencesKey("model_$p")
 
@@ -62,5 +65,19 @@ class SettingsRepositoryImpl @Inject constructor(
             it[keyBaseUrl(provider.id)] = baseUrl
             it[keyModel(provider.id)] = model
         }
+    }
+
+    override fun observeThemeMode(): Flow<String> =
+        dataStore.data.map { it[KEY_THEME_MODE] ?: "system" }
+
+    override suspend fun setThemeMode(mode: String) {
+        dataStore.edit { it[KEY_THEME_MODE] = mode }
+    }
+
+    override fun observeDynamicColor(): Flow<Boolean> =
+        dataStore.data.map { it[KEY_DYNAMIC_COLOR] ?: false }
+
+    override suspend fun setDynamicColor(enabled: Boolean) {
+        dataStore.edit { it[KEY_DYNAMIC_COLOR] = enabled }
     }
 }

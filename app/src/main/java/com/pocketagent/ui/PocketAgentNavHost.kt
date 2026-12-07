@@ -4,14 +4,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -29,7 +31,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.pocketagent.ui.chat.ChatScreen
 import com.pocketagent.ui.files.FilesScreen
-import com.pocketagent.ui.projects.NewProjectScreen
 import com.pocketagent.ui.projects.ProjectsEvent
 import com.pocketagent.ui.projects.ProjectsScreen
 import com.pocketagent.ui.projects.ProjectsViewModel
@@ -53,8 +54,12 @@ fun PocketAgentNavHost() {
             ProjectsScreen(
                 viewModel = viewModel,
                 onProjectClick = { navController.navigate("project/$it/chat") },
-                onSettingsClick = { navController.navigate("settings") },
-                onNewProjectClick = { navController.navigate("new-project") }
+                onProjectCreated = { projectId ->
+                    navController.navigate("project/$projectId/chat") {
+                        popUpTo("projects")
+                    }
+                },
+                onSettingsClick = { navController.navigate("settings") }
             )
         }
 
@@ -75,16 +80,21 @@ fun PocketAgentNavHost() {
             }
         }
 
-        composable("new-project") {
-            NewProjectScreen { projectId ->
-                navController.navigate("project/$projectId/chat") {
-                    popUpTo("projects")
-                }
-            }
+        composable("settings") {
+            SettingsScreen(
+                viewModel = hiltViewModel(),
+                onBack = { navController.popBackStack() }
+            )
         }
-        composable("settings") { SettingsScreen(viewModel = hiltViewModel()) }
     }
 }
+
+private data class Tab(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
 
 @Composable
 private fun ProjectTabs(
@@ -93,10 +103,10 @@ private fun ProjectTabs(
     content: @Composable () -> Unit
 ) {
     val projectId = backStackEntry.arguments?.getString("projectId").orEmpty()
-    val tabs: List<Triple<String, String, androidx.compose.ui.graphics.vector.ImageVector>> = listOf(
-        Triple("project/$projectId/chat", "Czat", Icons.Default.Chat),
-        Triple("project/$projectId/files", "Pliki", Icons.Default.Code),
-        Triple("project/$projectId/terminal", "Terminal", Icons.Default.Terminal)
+    val tabs = listOf(
+        Tab("project/$projectId/chat", "Czat", Icons.Filled.Chat, Icons.Outlined.Chat),
+        Tab("project/$projectId/files", "Pliki", Icons.Filled.Code, Icons.Outlined.Code),
+        Tab("project/$projectId/terminal", "Terminal", Icons.Filled.Terminal, Icons.Outlined.Terminal)
     )
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
 
@@ -107,17 +117,23 @@ private fun ProjectTabs(
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
         Box(modifier = Modifier.weight(1f)) { content() }
         if (!keyboardVisible) NavigationBar {
-            tabs.forEach { (route, label, icon) ->
+            tabs.forEach { tab ->
+                val selected = currentRoute == tab.route
                 NavigationBarItem(
-                    selected = currentRoute == route,
+                    selected = selected,
                     onClick = {
-                        navController.navigate(route) {
+                        navController.navigate(tab.route) {
                             popUpTo("project/$projectId/chat") { inclusive = false }
                             launchSingleTop = true
                         }
                     },
-                    icon = { Icon(icon, contentDescription = label) },
-                    label = { Text(label) }
+                    icon = {
+                        Icon(
+                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                            contentDescription = tab.label
+                        )
+                    },
+                    label = { Text(tab.label) }
                 )
             }
         }

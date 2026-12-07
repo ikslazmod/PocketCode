@@ -28,6 +28,12 @@ class SettingsViewModel @Inject constructor(
     private val _model = MutableStateFlow("")
     val model: StateFlow<String> = _model.asStateFlow()
 
+    private val _themeMode = MutableStateFlow("system")
+    val themeMode: StateFlow<String> = _themeMode.asStateFlow()
+
+    private val _dynamicColor = MutableStateFlow(false)
+    val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
+
     init {
         viewModelScope.launch {
             settings.observeSelectedProvider().collect { p ->
@@ -37,6 +43,12 @@ class SettingsViewModel @Inject constructor(
                 _baseUrl.value = config.baseUrl
                 _model.value = config.model
             }
+        }
+        viewModelScope.launch {
+            settings.observeThemeMode().collect { _themeMode.value = it }
+        }
+        viewModelScope.launch {
+            settings.observeDynamicColor().collect { _dynamicColor.value = it }
         }
     }
 
@@ -59,5 +71,15 @@ class SettingsViewModel @Inject constructor(
         _baseUrl.value = baseUrl
         _model.value = model
         viewModelScope.launch { settings.saveEndpoint(_provider.value, baseUrl, model) }
+    }
+
+    fun setThemeMode(mode: String) {
+        _themeMode.value = mode
+        viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        _dynamicColor.value = enabled
+        viewModelScope.launch { settings.setDynamicColor(enabled) }
     }
 }

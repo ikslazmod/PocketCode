@@ -1,10 +1,10 @@
 package com.pocketagent.ui.projects
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,11 +16,12 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,11 +43,12 @@ import com.pocketagent.domain.model.Project
 fun ProjectsScreen(
     viewModel: ProjectsViewModel,
     onProjectClick: (String) -> Unit,
-    onSettingsClick: () -> Unit = {},
-    onNewProjectClick: () -> Unit = {}
+    onProjectCreated: (String) -> Unit,
+    onSettingsClick: () -> Unit = {}
 ) {
     val projects by viewModel.projects.collectAsStateWithLifecycle()
     var projectToDelete by remember { mutableStateOf<Project?>(null) }
+    var showNewProject by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -60,9 +62,11 @@ fun ProjectsScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onNewProjectClick) {
-                Icon(Icons.Default.Add, contentDescription = "Nowy projekt")
-            }
+            ExtendedFloatingActionButton(
+                onClick = { showNewProject = true },
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("Nowy projekt") }
+            )
         }
     ) { padding ->
         if (projects.isEmpty()) {
@@ -83,7 +87,7 @@ fun ProjectsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Button(
-                        onClick = onNewProjectClick,
+                        onClick = { showNewProject = true },
                         modifier = Modifier.padding(top = 16.dp)
                     ) { Text("Nowy projekt") }
                 }
@@ -115,6 +119,18 @@ fun ProjectsScreen(
                     )
                 }
             }
+        }
+    }
+
+    if (showNewProject) {
+        ModalBottomSheet(onDismissRequest = { showNewProject = false }) {
+            NewProjectSheet(
+                viewModel = viewModel,
+                onCreated = { id ->
+                    showNewProject = false
+                    onProjectCreated(id)
+                }
+            )
         }
     }
 

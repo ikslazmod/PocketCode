@@ -10,4 +10,12 @@ interface SettingsRepository {
     suspend fun getConfig(provider: LlmProvider): LlmConfig
     suspend fun saveApiKey(provider: LlmProvider, apiKey: String)
     suspend fun saveEndpoint(provider: LlmProvider, baseUrl: String, model: String)
+
+    /** Motyw: "system" | "light" | "dark" (R1.9). */
+    fun observeThemeMode(): Flow<String>
+    suspend fun setThemeMode(mode: String)
+
+    /** Dynamic color (Material You, Android 12+). */
+    fun observeDynamicColor(): Flow<Boolean>
+    suspend fun setDynamicColor(enabled: Boolean)
 }
