@@ -43,7 +43,10 @@ class GitClient @Inject constructor() {
     }
 
     fun init(projectDir: File): Git {
-        if (!isRepo(projectDir)) Git.init().setDirectory(projectDir).call()
+        if (!isRepo(projectDir)) {
+            // GitHub używa 'main' jako domyślnego brancha — nie tworzymy 'master'.
+            Git.init().setDirectory(projectDir).setInitialBranch("main").call()
+        }
         return open(projectDir)
     }
 
