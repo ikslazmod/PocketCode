@@ -13,6 +13,8 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private fun JsonObjectBuilder.put(key: String, value: String) = put(key, JsonPrimitive(value))
+
 /**
  * Wbudowane narzędzia agenta (F-06, pierwsze 4: read_file, write_file, list_dir, grep).
  * Wszystkie ścieżki są rozwiązywane względem katalogu projektu (sandbox) —

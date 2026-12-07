@@ -5,22 +5,28 @@ import com.pocketagent.domain.model.MessageRole
 import com.pocketagent.domain.repo.ChatRepository
 import com.pocketagent.domain.repo.ProjectRepository
 import com.pocketagent.domain.repo.SettingsRepository
-import dagger.hilt.android.qualifiers.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private fun JsonObjectBuilder.put(key: String, value: String) = put(key, JsonPrimitive(value))
+private fun JsonObjectBuilder.put(key: String, value: Boolean) = put(key, JsonPrimitive(value))
 
 /**
  * Pętla agenta (F-05): LLM → tool calls → wyniki narzędzi → LLM, max [MAX_ITERATIONS] iteracji.
@@ -34,9 +40,10 @@ class AgentLoop @Inject constructor(
     private val chatRepository: ChatRepository,
     private val anthropicClient: AnthropicClient,
     private val tools: AgentTools,
-    private val json: Json,
-    @ApplicationScope private val appScope: CoroutineScope
+    private val json: Json
 ) {
+    // Singleton żyje całą aplikację — własny scope zamiast wstrzykiwanego @ApplicationScope
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val _events = MutableSharedFlow<AgentEvent>(extraBufferCapacity = 64)
     val events: SharedFlow<AgentEvent> = _events

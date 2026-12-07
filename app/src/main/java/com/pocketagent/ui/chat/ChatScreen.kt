@@ -44,7 +44,8 @@ fun ChatScreen(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
 
     val all = remember(messages, streaming) {
-        if (streaming != null) messages + streaming else messages
+        val s = streaming
+        if (s != null) messages + s else messages
     }
 
     LaunchedEffect(all.size) {
