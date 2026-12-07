@@ -44,6 +44,9 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE projectId = :projectId ORDER BY createdAt DESC")
     fun observeByProject(projectId: String): Flow<List<SessionEntity>>
 
+    @Query("SELECT * FROM sessions WHERE projectId = :projectId ORDER BY createdAt DESC LIMIT 1")
+    suspend fun getLatestByProject(projectId: String): SessionEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(session: SessionEntity)
 
@@ -55,6 +58,9 @@ interface SessionDao {
 interface MessageDao {
     @Query("SELECT * FROM messages WHERE sessionId = :sessionId ORDER BY createdAt ASC")
     fun observeBySession(sessionId: String): Flow<List<MessageEntity>>
+
+    @Query("SELECT * FROM messages WHERE sessionId = :sessionId ORDER BY createdAt ASC")
+    suspend fun getBySession(sessionId: String): List<MessageEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(message: MessageEntity)

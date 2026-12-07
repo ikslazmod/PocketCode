@@ -5,8 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketagent.agent.AgentEvent
 import com.pocketagent.agent.AgentLoop
+import com.pocketagent.domain.model.Message
+import com.pocketagent.domain.model.MessageRole
+import com.pocketagent.domain.repo.ChatRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -15,51 +22,105 @@ import javax.inject.Inject
 @HiltViewModel
 class ChatViewModel @Inject constructor(
     private val agentLoop: AgentLoop,
+    private val chatRepository: ChatRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     val projectId: String = checkNotNull(savedStateHandle["projectId"])
+    private val sessionId: String get() = chatRepository.sessionIdFor(projectId)
 
     private val _messages = MutableStateFlow<List<UiMessage>>(emptyList())
     val messages: StateFlow<List<UiMessage>> = _messages.asStateFlow()
 
-    private val _isStreaming = MutableStateFlow(false)
-    val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
+    /** Bieżąca (streamowana) odpowiedź asystenta — znika, gdy Room dostarczy finalną wersję. */
+    private val _streaming = MutableStateFlow<UiMessage?>(null)
+    val streaming: StateFlow<UiMessage?> = _streaming.asStateFlow()
+
+    private val _isRunning = MutableStateFlow(false)
+    val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
 
     init {
+        // Historia sesji z Room (F-24: wznawianie po restarcie aplikacji)
+        viewModelScope.launch {
+            chatRepository.observeMessages(sessionId).collect { list ->
+                _messages.value = list.map { it.toUi() }
+            }
+        }
         viewModelScope.launch {
             agentLoop.events.collect { event ->
                 when (event) {
-                    is AgentEvent.Token -> appendToken(event.text)
-                    is AgentEvent.Started -> _isStreaming.value = true
-                    is AgentEvent.Finished -> _isStreaming.value = false
-                    is AgentEvent.ToolCall -> Unit // TODO: render tool-call
+                    is AgentEvent.Started -> {
+                        _isRunning.value = true
+                        _streaming.value = UiMessage(role = "assistant", content = "")
+                    }
+                    is AgentEvent.Token -> {
+                        _streaming.value = _streaming.value?.let { it.copy(content = it.content + event.text) }
+                            ?: UiMessage(role = "assistant", content = event.text)
+                    }
+                    is AgentEvent.ToolCall -> {
+                        val cur = _streaming.value ?: UiMessage(role = "assistant", content = "")
+                        _streaming.value = cur.copy(toolCalls = cur.toolCalls + "» ${event.name}(${event.args})")
+                    }
+                    is AgentEvent.ToolResult -> {
+                        val cur = _streaming.value ?: UiMessage(role = "assistant", content = "")
+                        val line = if (event.isError) "✗ ${event.name}: ${event.summary}" else "→ ${event.summary}"
+                        _streaming.value = cur.copy(toolCalls = cur.toolCalls + line)
+                    }
+                    is AgentEvent.Error -> {
+                        _error.value = event.message
+                        _isRunning.value = false
+                        _streaming.value = null
+                    }
+                    is AgentEvent.Finished -> {
+                        _isRunning.value = false
+                        _streaming.value = null
+                    }
                 }
             }
         }
     }
 
     fun send(text: String) {
-        if (text.isBlank()) return
-        _messages.value = _messages.value + UiMessage(role = "user", content = text)
-        viewModelScope.launch {
-            agentLoop.run(prompt = text, projectId = projectId, sessionId = "default")
-        }
+        if (text.isBlank() || _isRunning.value) return
+        agentLoop.runAsync(prompt = text, projectId = projectId)
     }
 
     fun stop() {
         viewModelScope.launch { agentLoop.stop() }
     }
 
-    private fun appendToken(token: String) {
-        val current = _messages.value
-        val last = current.lastOrNull()
-        _messages.value = if (last != null && last.role == "assistant") {
-            current.dropLast(1) + last.copy(content = last.content + token)
-        } else {
-            current + UiMessage(role = "assistant", content = token)
+    fun dismissError() {
+        _error.value = null
+    }
+
+    private fun Message.toUi(): UiMessage = when (role) {
+        MessageRole.USER -> UiMessage(role = "user", content = content)
+        MessageRole.TOOL -> UiMessage(role = "tool", content = content)
+        MessageRole.ASSISTANT -> UiMessage(
+            role = "assistant",
+            content = content,
+            toolCalls = parseToolCallLabels(toolCalls)
+        )
+    }
+
+    private fun parseToolCallLabels(toolCallsJson: String?): List<String> {
+        if (toolCallsJson.isNullOrBlank()) return emptyList()
+        return try {
+            Json.parseToJsonElement(toolCallsJson).jsonArray.map { block ->
+                val name = block.jsonObject["name"]?.jsonPrimitive?.content.orEmpty()
+                "» $name"
+            }
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 }
 
-data class UiMessage(val role: String, val content: String)
+data class UiMessage(
+    val role: String,
+    val content: String,
+    val toolCalls: List<String> = emptyList()
+)

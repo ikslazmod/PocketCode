@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 interface ProjectRepository {
     fun observeProjects(): Flow<List<Project>>
     fun observeProject(id: String): Flow<Project?>
+    suspend fun getProject(id: String): Project?
     suspend fun createProject(name: String): Project
     suspend fun renameProject(id: String, newName: String)
     suspend fun deleteProject(id: String)

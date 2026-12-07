@@ -23,6 +23,9 @@ class ProjectRepositoryImpl @Inject constructor(
     override fun observeProject(id: String): Flow<Project?> =
         projectDao.observeById(id).map { it?.toDomain() }
 
+    override suspend fun getProject(id: String): Project? =
+        projectDao.getById(id)?.toDomain()
+
     override suspend fun createProject(name: String): Project {
         val now = System.currentTimeMillis()
         val id = UUID.randomUUID().toString()
