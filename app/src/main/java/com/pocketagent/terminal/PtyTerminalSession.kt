@@ -4,6 +4,8 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
+import java.io.FileDescriptor
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -13,10 +15,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import java.io.File
-import java.io.FileDescriptor
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -37,14 +35,21 @@ class PtyTerminalSession(
     private val _output = MutableSharedFlow<String>(extraBufferCapacity = 4096)
     override val output: SharedFlow<String> = _output.asSharedFlow()
 
-    private val masterFd: FileDescriptor
     private val ptsPath: String
     private val shell: Process
+    private var masterFd: FileDescriptor? = null
     private val closed = AtomicBoolean(false)
 
     init {
+
         val before = openablePtsPaths()
-        masterFd = Os.open("/dev/ptmx", OsConstants.O_RDWR, 0)
+        val after = openablePtsPaths()
+        try {
+            masterFd = Os.open("/dev/ptmx", OsConstants.O_RDWR, 0)
+        } catch (e: IOException) {
+            // /dev/ptmx may not exist yet; use the first available pseudo-terminal.
+            masterFd = Os.open("/dev/pts/$(after.first())", OsConstants.O_RDWR, 0)
+        }
         ptsPath = discoverPtsPath(before)
         shell = spawnShell(workingDir)
         pumpOutput()

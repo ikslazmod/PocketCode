@@ -19,7 +19,6 @@ import com.pocketagent.ui.settings.SettingsViewModel
 import com.pocketagent.ui.theme.PocketAgentTheme
 import dagger.hilt.android.AndroidEntryPoint
 
-@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
