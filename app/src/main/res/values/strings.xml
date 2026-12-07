@@ -64,6 +64,13 @@
     <string name="snackbar_committed">Zacommitowano zmiany</string>
     <string name="snackbar_pushed">Zacommitowano i wypchnięto</string>
     <string name="error_no_github_token">Brak tokena GitHub w ustawieniach</string>
+    <string name="error_no_remote">Brak remote origin. Wpisz adres repo i zapisz.</string>
+    <string name="snackbar_remote_saved">Zapisano remote</string>
+    <string name="remote_missing_desc">Projekt nie ma jeszcze remote. Wpisz adres repozytorium GitHub, aby móc wypychać zmiany.</string>
+    <string name="remote_url_label">Remote (origin)</string>
+    <string name="remote_url_placeholder">https://github.com/użytkownik/repo.git</string>
+    <string name="remote_save">Zapisz remote</string>
+    <string name="remote_edit">Edytuj adres remote</string>
 
     <!-- Terminal -->
     <string name="cd_new_terminal_session">Nowa sesja terminala</string>

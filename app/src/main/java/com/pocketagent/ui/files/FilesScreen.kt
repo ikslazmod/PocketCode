@@ -1,5 +1,6 @@
 package com.pocketagent.ui.files
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +46,9 @@ fun FilesScreen(
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.commitMessage.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    val remoteUrl by viewModel.remoteUrl.collectAsStateWithLifecycle()
+
+    var remoteInput by remember { mutableStateOf("") }
 
     val context = LocalContext.current
 
@@ -55,6 +61,8 @@ fun FilesScreen(
                 FilesMessage.COMMITTED -> context.getString(R.string.snackbar_committed)
                 FilesMessage.PUSHED -> context.getString(R.string.snackbar_pushed)
                 FilesMessage.NO_TOKEN -> context.getString(R.string.error_no_github_token)
+                FilesMessage.NO_REMOTE -> context.getString(R.string.error_no_remote)
+                FilesMessage.REMOTE_SAVED -> context.getString(R.string.snackbar_remote_saved)
             }
             snackbarHostState.showSnackbar(text)
         }
@@ -71,6 +79,57 @@ fun FilesScreen(
             .padding(16.dp)
     ) {
         Text(stringResource(R.string.git_branch, status?.branch ?: "…"), style = MaterialTheme.typography.titleMedium)
+
+        val currentRemote = remoteUrl
+        var editingRemote by remember(currentRemote) { mutableStateOf(currentRemote == null) }
+        if (currentRemote == null || editingRemote) {
+            Text(
+                stringResource(R.string.remote_missing_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            OutlinedTextField(
+                value = remoteInput,
+                onValueChange = { remoteInput = it },
+                label = { Text(stringResource(R.string.remote_url_label)) },
+                placeholder = { Text(stringResource(R.string.remote_url_placeholder)) },
+                enabled = !busy,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        viewModel.saveRemote(projectId, remoteInput)
+                        remoteInput = ""
+                    },
+                    enabled = !busy && remoteInput.isNotBlank()
+                ) { Text(stringResource(R.string.remote_save)) }
+                if (currentRemote != null) {
+                    OutlinedButton(
+                        onClick = { editingRemote = false; remoteInput = "" },
+                        enabled = !busy
+                    ) { Text(stringResource(R.string.cancel)) }
+                }
+            }
+        } else {
+            Text(
+                currentRemote,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .clickable(onClickLabel = stringResource(R.string.remote_edit)) {
+                        remoteInput = currentRemote
+                        editingRemote = true
+                    }
+            )
+        }
 
         if (busy) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))

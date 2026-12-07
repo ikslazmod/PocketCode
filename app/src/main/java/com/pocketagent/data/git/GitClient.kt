@@ -3,6 +3,7 @@ package com.pocketagent.data.git
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.api.Status
 import org.eclipse.jgit.lib.PersonIdent
+import org.eclipse.jgit.transport.URIish
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider
 import java.io.File
 import javax.inject.Inject
@@ -25,6 +26,21 @@ class GitClient @Inject constructor() {
     fun status(projectDir: File): Status = open(projectDir).status().call()
 
     fun isRepo(projectDir: File): Boolean = File(projectDir, ".git").exists()
+
+    fun getRemoteUrl(projectDir: File, remote: String = "origin"): String? =
+        open(projectDir).repository.config.getString("remote", remote, "url")
+
+    /** Dodaje remote albo podmienia URL istniejącego. Zapis do .git/config. */
+    fun setRemote(projectDir: File, remote: String, url: String) {
+        val git = open(projectDir)
+        val config = git.repository.config
+        if (config.getString("remote", remote, "url") == null) {
+            git.remoteAdd().setName(remote).setUri(URIish(url)).call()
+        } else {
+            config.setString("remote", remote, "url", url)
+            config.save()
+        }
+    }
 
     fun init(projectDir: File): Git {
         if (!isRepo(projectDir)) Git.init().setDirectory(projectDir).call()

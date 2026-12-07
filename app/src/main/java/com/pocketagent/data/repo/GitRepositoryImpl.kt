@@ -67,4 +67,16 @@ class GitRepositoryImpl @Inject constructor(
             gitClient.clone(url, dest, token)
             project.id
         }
+
+    override suspend fun getRemoteUrl(projectId: String): String? = withContext(Dispatchers.IO) {
+        val dir = projectDir(projectId)
+        if (!gitClient.isRepo(dir)) null
+        else gitClient.getRemoteUrl(dir)
+    }
+
+    override suspend fun setRemoteUrl(projectId: String, url: String) = withContext(Dispatchers.IO) {
+        val dir = projectDir(projectId)
+        gitClient.init(dir)
+        gitClient.setRemote(dir, "origin", url)
+    }
 }

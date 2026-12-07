@@ -32,13 +32,34 @@ class FilesViewModel @Inject constructor(
     private val _messages = MutableSharedFlow<FilesMessage>(extraBufferCapacity = 1)
     val messages: SharedFlow<FilesMessage> = _messages.asSharedFlow()
 
+    /** URL remote `origin`; null = nieustawiony (wtedy pokazujemy pole konfiguracji). */
+    private val _remoteUrl = MutableStateFlow<String?>(null)
+    val remoteUrl: StateFlow<String?> = _remoteUrl.asStateFlow()
+
     fun load(projectId: String) {
         viewModelScope.launch {
             _error.value = null
             try {
                 _gitStatus.value = gitRepository.status(projectId)
+                _remoteUrl.value = gitRepository.getRemoteUrl(projectId)
             } catch (e: Exception) {
                 _error.value = e.message ?: e.javaClass.simpleName
+            }
+        }
+    }
+
+    fun saveRemote(projectId: String, url: String) {
+        viewModelScope.launch {
+            _error.value = null
+            busy.value = true
+            try {
+                gitRepository.setRemoteUrl(projectId, url.trim())
+                _remoteUrl.value = gitRepository.getRemoteUrl(projectId)
+                _messages.emit(FilesMessage.REMOTE_SAVED)
+            } catch (e: Exception) {
+                _error.value = e.message ?: e.javaClass.simpleName
+            } finally {
+                busy.value = false
             }
         }
     }
@@ -70,6 +91,10 @@ class FilesViewModel @Inject constructor(
                     _messages.emit(FilesMessage.NO_TOKEN)
                     return@launch
                 }
+                if (_remoteUrl.value.isNullOrBlank()) {
+                    _messages.emit(FilesMessage.NO_REMOTE)
+                    return@launch
+                }
                 gitRepository.commitAndPush(projectId, commitMessage.value, token, "x-access-token")
                 commitMessage.value = ""
                 _messages.emit(FilesMessage.PUSHED)
@@ -83,4 +108,4 @@ class FilesViewModel @Inject constructor(
     }
 }
 
-enum class FilesMessage { COMMITTED, PUSHED, NO_TOKEN }
+enum class FilesMessage { COMMITTED, PUSHED, NO_TOKEN, NO_REMOTE, REMOTE_SAVED }
