@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Code
@@ -18,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
@@ -98,11 +101,12 @@ private fun ProjectTabs(
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
 
     // Column zamiast Scaffold: content rezerwuje miejsce na bottomBar przez weight(1f).
-    // imePadding na całej kolumnie — przy otwartej klawiaturze input siada tuż nad nią,
-    // a nie nad bottomBarem.
+    // imePadding na całej kolumnie — przy otwartej klawiaturze input siada tuż nad nią.
+    // Bottom bar chowa się, gdy klawiatura jest widoczna (zabiera tylko miejsce).
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
         Box(modifier = Modifier.weight(1f)) { content() }
-        NavigationBar {
+        if (!keyboardVisible) NavigationBar {
             tabs.forEach { (route, label, icon) ->
                 NavigationBarItem(
                     selected = currentRoute == route,
