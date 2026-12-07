@@ -6,8 +6,11 @@ import com.pocketagent.data.local.SecurePrefs
 import com.pocketagent.domain.model.GitStatusInfo
 import com.pocketagent.domain.repo.GitRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -26,25 +29,31 @@ class FilesViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
     fun load(projectId: String) {
         viewModelScope.launch {
+            _error.value = null
             try {
                 _gitStatus.value = gitRepository.status(projectId)
             } catch (e: Exception) {
-                _error.value = e.message
+                _error.value = e.message ?: e.javaClass.simpleName
             }
         }
     }
 
     fun commit(projectId: String) {
         viewModelScope.launch {
+            _error.value = null
             busy.value = true
             try {
                 gitRepository.commitAll(projectId, commitMessage.value)
                 commitMessage.value = ""
+                _messages.emit("Zacommitowano zmiany")
                 load(projectId)
             } catch (e: Exception) {
-                _error.value = e.message
+                _error.value = e.message ?: e.javaClass.simpleName
             } finally {
                 busy.value = false
             }
@@ -53,15 +62,17 @@ class FilesViewModel @Inject constructor(
 
     fun commitAndPush(projectId: String) {
         viewModelScope.launch {
+            _error.value = null
             busy.value = true
             try {
                 val token = securePrefs.getSecret(SecurePrefs.KEY_GITHUB_TOKEN)
                     ?: throw IllegalStateException("Brak tokena GitHub w ustawieniach")
                 gitRepository.commitAndPush(projectId, commitMessage.value, token, "x-access-token")
                 commitMessage.value = ""
+                _messages.emit("Zacommitowano i wypchnięto")
                 load(projectId)
             } catch (e: Exception) {
-                _error.value = e.message
+                _error.value = e.message ?: e.javaClass.simpleName
             } finally {
                 busy.value = false
             }

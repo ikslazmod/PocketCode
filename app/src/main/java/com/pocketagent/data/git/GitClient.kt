@@ -2,6 +2,7 @@ package com.pocketagent.data.git
 
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.api.Status
+import org.eclipse.jgit.lib.PersonIdent
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider
 import java.io.File
 import javax.inject.Inject
@@ -13,6 +14,11 @@ import javax.inject.Singleton
  */
 @Singleton
 class GitClient @Inject constructor() {
+
+    companion object {
+        const val DEFAULT_AUTHOR_NAME = "PocketCode"
+        const val DEFAULT_AUTHOR_EMAIL = "pocketcode@localhost"
+    }
 
     fun open(projectDir: File): Git = Git.open(projectDir)
 
@@ -30,7 +36,13 @@ class GitClient @Inject constructor() {
     }
 
     fun commit(projectDir: File, message: String) {
-        open(projectDir).commit().setMessage(message).call()
+        // JGit wymaga tożsamości autora/committera; bez niej rzuca wyjątek z pustym message.
+        val identity = PersonIdent(DEFAULT_AUTHOR_NAME, DEFAULT_AUTHOR_EMAIL)
+        open(projectDir).commit()
+            .setMessage(message)
+            .setAuthor(identity)
+            .setCommitter(identity)
+            .call()
     }
 
     fun push(projectDir: File, remote: String = "origin", token: String, username: String) {

@@ -2,10 +2,14 @@ package com.pocketagent.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Code
@@ -110,32 +114,59 @@ private fun ProjectTabs(
     )
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
 
-    // Column zamiast Scaffold: content rezerwuje miejsce na bottomBar przez weight(1f).
-    // imePadding na całej kolumnie — przy otwartej klawiaturze input siada tuż nad nią.
-    // Bottom bar chowa się, gdy klawiatura jest widoczna (zabiera tylko miejsce).
+    // R3.1/R2.5: bottom bar na compact, rail na medium/expanded.
+    val widthClass = LocalWindowWidthSizeClass.current
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    Column(modifier = Modifier.fillMaxSize().imePadding()) {
-        Box(modifier = Modifier.weight(1f)) { content() }
-        if (!keyboardVisible) NavigationBar {
-            tabs.forEach { tab ->
-                val selected = currentRoute == tab.route
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = {
-                        navController.navigate(tab.route) {
-                            popUpTo("project/$projectId/chat") { inclusive = false }
-                            launchSingleTop = true
-                        }
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = tab.label
-                        )
-                    },
-                    label = { Text(tab.label) }
-                )
+
+    if (widthClass == WindowWidthSizeClass.Compact) {
+        // Column zamiast Scaffold: content rezerwuje miejsce na bottomBar przez weight(1f).
+        // imePadding na całej kolumnie — przy otwartej klawiaturze input siada tuż nad nią.
+        // Bottom bar chowa się, gdy klawiatura jest widoczna (zabiera tylko miejsce).
+        Column(modifier = Modifier.fillMaxSize().imePadding()) {
+            Box(modifier = Modifier.weight(1f)) { content() }
+            if (!keyboardVisible) NavigationBar {
+                tabs.forEach { tab ->
+                    val selected = currentRoute == tab.route
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { selectTab(navController, projectId, tab.route) },
+                        icon = {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = tab.label
+                            )
+                        },
+                        label = { Text(tab.label) }
+                    )
+                }
             }
         }
+    } else {
+        Row(modifier = Modifier.fillMaxSize().imePadding()) {
+            NavigationRail {
+                tabs.forEach { tab ->
+                    val selected = currentRoute == tab.route
+                    NavigationRailItem(
+                        selected = selected,
+                        onClick = { selectTab(navController, projectId, tab.route) },
+                        icon = {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = tab.label
+                            )
+                        },
+                        label = { Text(tab.label) }
+                    )
+                }
+            }
+            Box(modifier = Modifier.weight(1f)) { content() }
+        }
+    }
+}
+
+private fun selectTab(navController: NavController, projectId: String, route: String) {
+    navController.navigate(route) {
+        popUpTo("project/$projectId/chat") { inclusive = false }
+        launchSingleTop = true
     }
 }

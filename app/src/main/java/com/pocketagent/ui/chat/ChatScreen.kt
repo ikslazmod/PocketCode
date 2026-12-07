@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -53,12 +54,13 @@ fun ChatScreen(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
         if (all.isNotEmpty()) listState.animateScrollToItem(all.size - 1)
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .statusBarsPadding()
-        // imePadding jest na poziomie ProjectTabs (cała kolumna z bottomBarem)
+            .statusBarsPadding(),
+        contentAlignment = Alignment.TopCenter
     ) {
+    Column(modifier = Modifier.fillMaxHeight().widthIn(max = 840.dp)) {
         LazyColumn(
             modifier = Modifier.weight(1f),
             state = listState,
@@ -112,6 +114,7 @@ fun ChatScreen(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
                 ) { Text("Wyślij") }
             }
         }
+    }
     }
 }
 

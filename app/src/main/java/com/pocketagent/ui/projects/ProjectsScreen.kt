@@ -5,8 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -26,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,10 +55,14 @@ fun ProjectsScreen(
     var projectToDelete by remember { mutableStateOf<Project?>(null) }
     var showNewProject by remember { mutableStateOf(false) }
 
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = { Text("PocketCode") },
+                scrollBehavior = scrollBehavior,
                 actions = {
                     IconButton(onClick = onSettingsClick) {
                         Icon(Icons.Default.Settings, contentDescription = "Ustawienia")
@@ -93,31 +102,47 @@ fun ProjectsScreen(
                 }
             }
         } else {
-            LazyColumn(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 840.dp),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(projects, key = { it.id }) { project ->
-                    ListItem(
-                        modifier = Modifier.clickable { onProjectClick(project.id) },
-                        headlineContent = { Text(project.name) },
-                        supportingContent = {
-                            Text(
-                                text = project.githubRepo ?: project.localPath,
-                                fontFamily = FontFamily.Monospace,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        },
-                        trailingContent = {
-                            IconButton(onClick = { projectToDelete = project }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Usuń")
+                    // Wiersz (klikalny, scalony dla TalkBack) i kosz jako osobne węzły semantyki
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ListItem(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(
+                                    onClickLabel = "Otwórz projekt",
+                                    onClick = { onProjectClick(project.id) }
+                                ),
+                            headlineContent = { Text(project.name) },
+                            supportingContent = {
+                                Text(
+                                    text = project.githubRepo ?: project.localPath,
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
+                        )
+                        IconButton(onClick = { projectToDelete = project }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Usuń projekt")
                         }
-                    )
+                    }
                 }
+            }
             }
         }
     }

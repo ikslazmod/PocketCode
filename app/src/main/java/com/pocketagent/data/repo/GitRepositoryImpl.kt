@@ -6,6 +6,8 @@ import com.pocketagent.domain.model.GitFileChange
 import com.pocketagent.domain.model.GitStatusInfo
 import com.pocketagent.domain.repo.GitRepository
 import com.pocketagent.domain.repo.ProjectRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -21,7 +23,7 @@ class GitRepositoryImpl @Inject constructor(
         return File(project.localPath)
     }
 
-    override suspend fun status(projectId: String): GitStatusInfo {
+    override suspend fun status(projectId: String): GitStatusInfo = withContext(Dispatchers.IO) {
         val dir = projectDir(projectId)
         if (!gitClient.isRepo(dir)) {
             gitClient.init(dir)
@@ -34,10 +36,10 @@ class GitRepositoryImpl @Inject constructor(
             status.untracked.forEach { add(GitFileChange(it, "untracked")) }
         }
         val branch = gitClient.open(dir).repository.branch ?: "main"
-        return GitStatusInfo(changes, branch)
+        GitStatusInfo(changes, branch)
     }
 
-    override suspend fun commitAll(projectId: String, message: String) {
+    override suspend fun commitAll(projectId: String, message: String) = withContext(Dispatchers.IO) {
         val dir = projectDir(projectId)
         gitClient.init(dir)
         gitClient.addAll(dir)
@@ -49,16 +51,20 @@ class GitRepositoryImpl @Inject constructor(
         message: String,
         token: String,
         username: String
-    ) {
-        commitAll(projectId, message)
-        gitClient.push(projectDir(projectId), token = token, username = username)
+    ) = withContext(Dispatchers.IO) {
+        val dir = projectDir(projectId)
+        gitClient.init(dir)
+        gitClient.addAll(dir)
+        gitClient.commit(dir, message)
+        gitClient.push(dir, token = token, username = username)
     }
 
-    override suspend fun cloneToNewProject(url: String, name: String, token: String?): String {
-        val project = projectRepository.createProject(name)
-        val dest = File(project.localPath)
-        dest.deleteRecursively()
-        gitClient.clone(url, dest, token)
-        return project.id
-    }
+    override suspend fun cloneToNewProject(url: String, name: String, token: String?): String =
+        withContext(Dispatchers.IO) {
+            val project = projectRepository.createProject(name)
+            val dest = File(project.localPath)
+            dest.deleteRecursively()
+            gitClient.clone(url, dest, token)
+            project.id
+        }
 }
