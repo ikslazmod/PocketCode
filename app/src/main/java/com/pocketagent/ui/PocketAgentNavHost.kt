@@ -55,19 +55,20 @@ fun PocketAgentNavHost() {
         }
 
         composable("project/{projectId}/chat") { backStackEntry ->
-            ProjectTabs(navController, backStackEntry) { innerPadding ->
-                ChatScreen(viewModel = hiltViewModel(), modifier = Modifier.padding(innerPadding))
+            ProjectTabs(navController, backStackEntry) {
+                // Ekrany konsumują insety same (statusBars/navigationBars/ime) — bez scaffold padding
+                ChatScreen(viewModel = hiltViewModel(), modifier = Modifier)
             }
         }
         composable("project/{projectId}/files") { backStackEntry ->
             val projectId = backStackEntry.arguments?.getString("projectId").orEmpty()
-            ProjectTabs(navController, backStackEntry) { innerPadding ->
-                FilesScreen(projectId = projectId, modifier = Modifier.padding(innerPadding))
+            ProjectTabs(navController, backStackEntry) {
+                FilesScreen(projectId = projectId, modifier = Modifier)
             }
         }
         composable("project/{projectId}/terminal") { backStackEntry ->
-            ProjectTabs(navController, backStackEntry) { innerPadding ->
-                TerminalScreen(modifier = Modifier.padding(innerPadding))
+            ProjectTabs(navController, backStackEntry) {
+                TerminalScreen(modifier = Modifier)
             }
         }
 
@@ -86,7 +87,7 @@ fun PocketAgentNavHost() {
 private fun ProjectTabs(
     navController: NavController,
     backStackEntry: androidx.navigation.NavBackStackEntry,
-    content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit
+    content: @Composable () -> Unit
 ) {
     val projectId = backStackEntry.arguments?.getString("projectId").orEmpty()
     val tabs: List<Triple<String, String, androidx.compose.ui.graphics.vector.ImageVector>> = listOf(
@@ -114,5 +115,5 @@ private fun ProjectTabs(
                 }
             }
         }
-    ) { padding -> content(padding) }
+    ) { content() }
 }

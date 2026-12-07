@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -57,6 +58,7 @@ fun ChatScreen(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
+            .navigationBarsPadding()
             .imePadding() // klawiatura nie zasłania listy ani pola input (edge-to-edge)
     ) {
         LazyColumn(
@@ -65,7 +67,7 @@ fun ChatScreen(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(all, key = { "${it.role}-${it.content.length}-${it.toolCalls.size}" }) { message ->
+            items(all, key = { it.id }) { message ->
                 MessageBubble(message)
             }
         }

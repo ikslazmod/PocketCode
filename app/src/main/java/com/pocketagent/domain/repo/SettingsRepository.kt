@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 interface SettingsRepository {
     fun observeSelectedProvider(): Flow<LlmProvider>
     suspend fun selectProvider(provider: LlmProvider)
-    fun getConfig(provider: LlmProvider): LlmConfig
+    suspend fun getConfig(provider: LlmProvider): LlmConfig
     suspend fun saveApiKey(provider: LlmProvider, apiKey: String)
     suspend fun saveEndpoint(provider: LlmProvider, baseUrl: String, model: String)
 }

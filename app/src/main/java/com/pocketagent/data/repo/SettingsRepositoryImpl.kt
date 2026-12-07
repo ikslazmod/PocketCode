@@ -12,6 +12,7 @@ import com.pocketagent.domain.model.LlmProvider
 import com.pocketagent.domain.repo.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,14 +41,15 @@ class SettingsRepositoryImpl @Inject constructor(
         dataStore.edit { it[KEY_PROVIDER] = provider.id }
     }
 
-    override fun getConfig(provider: LlmProvider): LlmConfig {
-        // one-shot read via blocking flow collection is not ideal; values cached in memory after first save
+    override suspend fun getConfig(provider: LlmProvider): LlmConfig {
+        // Czyta z DataStore przy każdym wywołaniu — zachowuje wartości także po restarcie procesu.
+        val prefs = dataStore.data.first()
         val apiKey = securePrefs.getSecret(SecurePrefs.apiKeyKey(provider.id)).orEmpty()
         return LlmConfig(
             provider = provider,
             apiKey = apiKey,
-            baseUrl = inMemoryBaseUrl[provider.id] ?: provider.defaultBaseUrl,
-            model = inMemoryModel[provider.id] ?: provider.defaultModel
+            baseUrl = prefs[keyBaseUrl(provider.id)] ?: provider.defaultBaseUrl,
+            model = prefs[keyModel(provider.id)] ?: provider.defaultModel
         )
     }
 
@@ -56,16 +58,9 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun saveEndpoint(provider: LlmProvider, baseUrl: String, model: String) {
-        inMemoryBaseUrl[provider.id] = baseUrl
-        inMemoryModel[provider.id] = model
         dataStore.edit {
             it[keyBaseUrl(provider.id)] = baseUrl
             it[keyModel(provider.id)] = model
         }
-    }
-
-    private companion object {
-        val inMemoryBaseUrl = mutableMapOf<String, String>()
-        val inMemoryModel = mutableMapOf<String, String>()
     }
 }

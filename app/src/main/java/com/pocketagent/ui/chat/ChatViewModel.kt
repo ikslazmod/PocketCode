@@ -54,18 +54,18 @@ class ChatViewModel @Inject constructor(
                 when (event) {
                     is AgentEvent.Started -> {
                         _isRunning.value = true
-                        _streaming.value = UiMessage(role = "assistant", content = "")
+                        _streaming.value = UiMessage(id = "streaming", role = "assistant", content = "")
                     }
                     is AgentEvent.Token -> {
                         _streaming.value = _streaming.value?.let { it.copy(content = it.content + event.text) }
-                            ?: UiMessage(role = "assistant", content = event.text)
+                            ?: UiMessage(id = "streaming", role = "assistant", content = event.text)
                     }
                     is AgentEvent.ToolCall -> {
-                        val cur = _streaming.value ?: UiMessage(role = "assistant", content = "")
+                        val cur = _streaming.value ?: UiMessage(id = "streaming", role = "assistant", content = "")
                         _streaming.value = cur.copy(toolCalls = cur.toolCalls + "» ${event.name}(${event.args})")
                     }
                     is AgentEvent.ToolResult -> {
-                        val cur = _streaming.value ?: UiMessage(role = "assistant", content = "")
+                        val cur = _streaming.value ?: UiMessage(id = "streaming", role = "assistant", content = "")
                         val line = if (event.isError) "✗ ${event.name}: ${event.summary}" else "→ ${event.summary}"
                         _streaming.value = cur.copy(toolCalls = cur.toolCalls + line)
                     }
@@ -97,9 +97,10 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun Message.toUi(): UiMessage = when (role) {
-        MessageRole.USER -> UiMessage(role = "user", content = content)
-        MessageRole.TOOL -> UiMessage(role = "tool", content = content)
+        MessageRole.USER -> UiMessage(id = id, role = "user", content = content)
+        MessageRole.TOOL -> UiMessage(id = id, role = "tool", content = content)
         MessageRole.ASSISTANT -> UiMessage(
+            id = id,
             role = "assistant",
             content = content,
             toolCalls = parseToolCallLabels(toolCalls)
@@ -120,6 +121,7 @@ class ChatViewModel @Inject constructor(
 }
 
 data class UiMessage(
+    val id: String,
     val role: String,
     val content: String,
     val toolCalls: List<String> = emptyList()
