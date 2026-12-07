@@ -20,8 +20,7 @@ class TerminalManager @Inject constructor() {
     val activeSessionId: StateFlow<String?> = _activeSessionId.asStateFlow()
 
     fun openSession(workingDir: String): TerminalSession {
-        // TODO(F-80): prawdziwy PTY przez android-pty / termux-terminal-emulator
-        val session = StubTerminalSession(
+        val session = PtyTerminalSession(
             id = UUID.randomUUID().toString(),
             title = "shell",
             workingDir = workingDir
