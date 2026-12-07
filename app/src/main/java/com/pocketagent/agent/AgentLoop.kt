@@ -5,6 +5,7 @@ import com.pocketagent.domain.model.MessageRole
 import com.pocketagent.domain.repo.ChatRepository
 import com.pocketagent.domain.repo.ProjectRepository
 import com.pocketagent.domain.repo.SettingsRepository
+import dagger.hilt.android.qualifiers.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -34,7 +35,7 @@ class AgentLoop @Inject constructor(
     private val anthropicClient: AnthropicClient,
     private val tools: AgentTools,
     private val json: Json,
-    @dagger.hilt.android.qualifiers.ApplicationScope private val appScope: CoroutineScope
+    @ApplicationScope private val appScope: CoroutineScope
 ) {
 
     private val _events = MutableSharedFlow<AgentEvent>(extraBufferCapacity = 64)
