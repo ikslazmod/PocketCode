@@ -4,3 +4,7 @@ local.properties
 *.iml
 .idea/
 captures/
+
+# Dokumenty robocze (lokalne) — w repo tylko README.md
+*.md
+!README.md
