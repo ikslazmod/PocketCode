@@ -48,6 +48,13 @@
     <string name="dynamic_color_title">Dynamic color</string>
     <string name="dynamic_color_desc">Kolory z tapety (Material You). Wyłącza paletę PocketCode.</string>
 
+    <!-- GitHub -->
+    <string name="github_section">GitHub</string>
+    <string name="github_token_label">Token (PAT)</string>
+    <string name="github_token_placeholder">ghp_…</string>
+    <string name="github_token_desc">Personal access token z zakresem repo. Szyfrowany w Keystore, używany do push.</string>
+    <string name="github_token_remove">Usuń token</string>
+
     <!-- Git -->
     <string name="git_branch">Git: %1$s</string>
     <string name="git_no_changes">Brak zmian</string>

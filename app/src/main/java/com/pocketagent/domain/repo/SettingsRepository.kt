@@ -11,6 +11,10 @@ interface SettingsRepository {
     suspend fun saveApiKey(provider: LlmProvider, apiKey: String)
     suspend fun saveEndpoint(provider: LlmProvider, baseUrl: String, model: String)
 
+    /** Token GitHub (PAT) w SecurePrefs; pusta wartość = brak tokena. */
+    suspend fun getGithubToken(): String
+    suspend fun saveGithubToken(token: String)
+
     /** Motyw: "system" | "light" | "dark" (R1.9). */
     fun observeThemeMode(): Flow<String>
     suspend fun setThemeMode(mode: String)

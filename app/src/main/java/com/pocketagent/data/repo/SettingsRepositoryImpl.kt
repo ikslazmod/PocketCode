@@ -67,6 +67,17 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun getGithubToken(): String =
+        securePrefs.getSecret(SecurePrefs.KEY_GITHUB_TOKEN).orEmpty()
+
+    override suspend fun saveGithubToken(token: String) {
+        if (token.isBlank()) {
+            securePrefs.removeSecret(SecurePrefs.KEY_GITHUB_TOKEN)
+        } else {
+            securePrefs.putSecret(SecurePrefs.KEY_GITHUB_TOKEN, token.trim())
+        }
+    }
+
     override fun observeThemeMode(): Flow<String> =
         dataStore.data.map { it[KEY_THEME_MODE] ?: "system" }
 

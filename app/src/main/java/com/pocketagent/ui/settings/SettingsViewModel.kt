@@ -34,7 +34,13 @@ class SettingsViewModel @Inject constructor(
     private val _dynamicColor = MutableStateFlow(false)
     val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
 
+    private val _githubToken = MutableStateFlow("")
+    val githubToken: StateFlow<String> = _githubToken.asStateFlow()
+
     init {
+        viewModelScope.launch {
+            _githubToken.value = settings.getGithubToken()
+        }
         viewModelScope.launch {
             settings.observeSelectedProvider().collect { p ->
                 _provider.value = p
@@ -81,5 +87,15 @@ class SettingsViewModel @Inject constructor(
     fun setDynamicColor(enabled: Boolean) {
         _dynamicColor.value = enabled
         viewModelScope.launch { settings.setDynamicColor(enabled) }
+    }
+
+    fun saveGithubToken(value: String) {
+        _githubToken.value = value
+        viewModelScope.launch { settings.saveGithubToken(value) }
+    }
+
+    fun removeGithubToken() {
+        _githubToken.value = ""
+        viewModelScope.launch { settings.saveGithubToken("") }
     }
 }
