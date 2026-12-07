@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -33,6 +34,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.pocketagent.R
 import com.pocketagent.ui.chat.ChatScreen
 import com.pocketagent.ui.files.FilesScreen
 import com.pocketagent.ui.projects.ProjectsEvent
@@ -108,9 +110,9 @@ private fun ProjectTabs(
 ) {
     val projectId = backStackEntry.arguments?.getString("projectId").orEmpty()
     val tabs = listOf(
-        Tab("project/$projectId/chat", "Czat", Icons.Filled.Chat, Icons.Outlined.Chat),
-        Tab("project/$projectId/files", "Pliki", Icons.Filled.Code, Icons.Outlined.Code),
-        Tab("project/$projectId/terminal", "Terminal", Icons.Filled.Terminal, Icons.Outlined.Terminal)
+        Tab("project/$projectId/chat", "chat", Icons.Filled.Chat, Icons.Outlined.Chat),
+        Tab("project/$projectId/files", "files", Icons.Filled.Code, Icons.Outlined.Code),
+        Tab("project/$projectId/terminal", "terminal", Icons.Filled.Terminal, Icons.Outlined.Terminal)
     )
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
 
@@ -133,10 +135,10 @@ private fun ProjectTabs(
                         icon = {
                             Icon(
                                 imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                contentDescription = tab.label
+                                contentDescription = tabLabel(tab.label)
                             )
                         },
-                        label = { Text(tab.label) }
+                        label = { Text(tabLabel(tab.label)) }
                     )
                 }
             }
@@ -169,4 +171,11 @@ private fun selectTab(navController: NavController, projectId: String, route: St
         popUpTo("project/$projectId/chat") { inclusive = false }
         launchSingleTop = true
     }
+}
+
+@Composable
+private fun tabLabel(key: String): String = when (key) {
+    "files" -> stringResource(R.string.tab_files)
+    "terminal" -> stringResource(R.string.tab_terminal)
+    else -> stringResource(R.string.tab_chat)
 }

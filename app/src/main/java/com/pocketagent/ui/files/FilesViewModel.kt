@@ -29,8 +29,8 @@ class FilesViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    private val _messages = MutableSharedFlow<FilesMessage>(extraBufferCapacity = 1)
+    val messages: SharedFlow<FilesMessage> = _messages.asSharedFlow()
 
     fun load(projectId: String) {
         viewModelScope.launch {
@@ -50,7 +50,7 @@ class FilesViewModel @Inject constructor(
             try {
                 gitRepository.commitAll(projectId, commitMessage.value)
                 commitMessage.value = ""
-                _messages.emit("Zacommitowano zmiany")
+                _messages.emit(FilesMessage.COMMITTED)
                 load(projectId)
             } catch (e: Exception) {
                 _error.value = e.message ?: e.javaClass.simpleName
@@ -66,10 +66,13 @@ class FilesViewModel @Inject constructor(
             busy.value = true
             try {
                 val token = securePrefs.getSecret(SecurePrefs.KEY_GITHUB_TOKEN)
-                    ?: throw IllegalStateException("Brak tokena GitHub w ustawieniach")
+                if (token.isNullOrBlank()) {
+                    _messages.emit(FilesMessage.NO_TOKEN)
+                    return@launch
+                }
                 gitRepository.commitAndPush(projectId, commitMessage.value, token, "x-access-token")
                 commitMessage.value = ""
-                _messages.emit("Zacommitowano i wypchnięto")
+                _messages.emit(FilesMessage.PUSHED)
                 load(projectId)
             } catch (e: Exception) {
                 _error.value = e.message ?: e.javaClass.simpleName
@@ -79,3 +82,5 @@ class FilesViewModel @Inject constructor(
         }
     }
 }
+
+enum class FilesMessage { COMMITTED, PUSHED, NO_TOKEN }

@@ -29,10 +29,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pocketagent.R
 import com.pocketagent.terminal.TerminalManager
 
 private data class QuickKey(val label: String, val description: String, val code: String)
@@ -92,7 +94,7 @@ fun TerminalScreen(
                 }
             }
             IconButton(onClick = { manager.openSession("/") }) {
-                Icon(Icons.Default.Add, contentDescription = "Nowa sesja terminala")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.cd_new_terminal_session))
             }
         }
 
@@ -101,9 +103,9 @@ fun TerminalScreen(
             if (output.isEmpty()) {
                 Text(
                     text = if (sessions.isEmpty()) {
-                        "Brak sesji terminala.\nDotknij +, aby rozpocząć."
+                        stringResource(R.string.terminal_empty_no_sessions)
                     } else {
-                        "Sesja gotowa. Wpisz polecenie."
+                        stringResource(R.string.terminal_empty_ready)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -153,7 +155,7 @@ fun TerminalScreen(
                 value = input,
                 onValueChange = { input = it },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("polecenie…") },
+                placeholder = { Text(stringResource(R.string.terminal_input_hint)) },
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 singleLine = true
             )
@@ -164,7 +166,7 @@ fun TerminalScreen(
                 },
                 modifier = Modifier.padding(start = 4.dp)
             ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Wyślij polecenie")
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.cd_send_command))
             }
         }
     }

@@ -1,4 +1,67 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PocketCode</string>
+
+    <!-- Wspólne -->
+    <string name="cd_back">Wróć</string>
+    <string name="settings_title">Ustawienia</string>
+    <string name="cancel">Anuluj</string>
+    <string name="ok">OK</string>
+
+    <!-- Projekty -->
+    <string name="projects_title">PocketCode</string>
+    <string name="projects_empty_title">Brak projektów</string>
+    <string name="projects_empty_body">Utwórz pierwszy projekt lub sklonuj z GitHuba</string>
+    <string name="new_project">Nowy projekt</string>
+    <string name="open_project">Otwórz projekt</string>
+    <string name="cd_delete_project">Usuń projekt</string>
+    <string name="delete_project_title">Usunąć projekt?</string>
+    <string name="delete_project_body">„%1$s” i wszystkie pliki zostaną usunięte.</string>
+    <string name="delete">Usuń</string>
+
+    <!-- Sheet nowego projektu -->
+    <string name="project_name">Nazwa projektu</string>
+    <string name="create_empty_project">Utwórz pusty projekt</string>
+    <string name="demo_workspace">Demo Workspace</string>
+    <string name="demo_workspace_desc">Projekt demo z README.md, Main.kt i build.gradle.kts oraz git init.</string>
+    <string name="create_demo">Utwórz demo</string>
+
+    <!-- Czat -->
+    <string name="chat_input_hint">Napisz do agenta…</string>
+    <string name="send">Wyślij</string>
+    <string name="stop">Stop</string>
+    <string name="tab_chat">Czat</string>
+    <string name="tab_files">Pliki</string>
+    <string name="tab_terminal">Terminal</string>
+    <string name="cd_settings">Ustawienia</string>
+
+    <!-- Ustawienia -->
+    <string name="llm_provider">Dostawca LLM</string>
+    <string name="api_key_label">Klucz API (szyfrowany w Keystore)</string>
+    <string name="api_key_placeholder">sk-…</string>
+    <string name="endpoint">Endpoint</string>
+    <string name="model">Model</string>
+    <string name="appearance">Wygląd</string>
+    <string name="theme">Motyw</string>
+    <string name="theme_system">Systemowy</string>
+    <string name="theme_light">Jasny</string>
+    <string name="theme_dark">Ciemny</string>
+    <string name="dynamic_color_title">Dynamic color</string>
+    <string name="dynamic_color_desc">Kolory z tapety (Material You). Wyłącza paletę PocketCode.</string>
+
+    <!-- Git -->
+    <string name="git_branch">Git: %1$s</string>
+    <string name="git_no_changes">Brak zmian</string>
+    <string name="commit_message">Commit message</string>
+    <string name="commit">Commit</string>
+    <string name="commit_push">Commit + Push</string>
+    <string name="snackbar_committed">Zacommitowano zmiany</string>
+    <string name="snackbar_pushed">Zacommitowano i wypchnięto</string>
+    <string name="error_no_github_token">Brak tokena GitHub w ustawieniach</string>
+
+    <!-- Terminal -->
+    <string name="cd_new_terminal_session">Nowa sesja terminala</string>
+    <string name="terminal_empty_no_sessions">Brak sesji terminala.\nDotknij +, aby rozpocząć.</string>
+    <string name="terminal_empty_ready">Sesja gotowa. Wpisz polecenie.</string>
+    <string name="terminal_input_hint">polecenie…</string>
+    <string name="cd_send_command">Wyślij polecenie</string>
 </resources>

@@ -32,9 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pocketagent.R
 
 @Composable
 fun ChatScreen(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
@@ -85,7 +87,7 @@ fun ChatScreen(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = { viewModel.dismissError() }) { Text("OK") }
+                TextButton(onClick = { viewModel.dismissError() }) { Text(stringResource(R.string.ok)) }
             }
         }
         Row(
@@ -98,7 +100,7 @@ fun ChatScreen(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
                 value = input,
                 onValueChange = { input = it },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Napisz do agenta…") },
+                placeholder = { Text(stringResource(R.string.chat_input_hint)) },
                 singleLine = false,
                 maxLines = 5
             )
@@ -111,7 +113,7 @@ fun ChatScreen(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
                     onClick = { viewModel.send(input); input = "" },
                     enabled = input.isNotBlank(),
                     modifier = Modifier.padding(start = 8.dp)
-                ) { Text("Wyślij") }
+                ) { Text(stringResource(R.string.send)) }
             }
         }
     }

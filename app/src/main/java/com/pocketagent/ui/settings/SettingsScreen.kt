@@ -33,16 +33,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pocketagent.R
 import com.pocketagent.domain.model.LlmProvider
 
-private val themeOptions = listOf(
-    "system" to "Systemowy",
-    "light" to "Jasny",
-    "dark" to "Ciemny"
-)
+private val themeOptions = listOf("system", "light", "dark")
+
+@Composable
+private fun themeModeLabel(mode: String): String = when (mode) {
+    "light" -> stringResource(R.string.theme_light)
+    "dark" -> stringResource(R.string.theme_dark)
+    else -> stringResource(R.string.theme_system)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,10 +65,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ustawienia") },
+                title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
                     }
                 }
             )
@@ -76,7 +81,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            Text("Dostawca LLM", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.llm_provider), style = MaterialTheme.typography.titleMedium)
 
             ExposedDropdownMenuBox(expanded = providerExpanded, onExpandedChange = { providerExpanded = it }) {
                 OutlinedTextField(
@@ -103,12 +108,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
-            Text("Klucz API (zapisywany zaszyfrowanie w Keystore)", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.api_key_label), style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = apiKey,
                 onValueChange = { viewModel.saveApiKey(it) },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("sk-...") },
+                placeholder = { Text(stringResource(R.string.api_key_placeholder)) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 singleLine = true
@@ -116,7 +121,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
-            Text("Endpoint", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.endpoint), style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = baseUrl,
                 onValueChange = { viewModel.saveEndpoint(it, model) },
@@ -131,19 +136,19 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
                     .fillMaxWidth()
                     .padding(top = 8.dp),
                 placeholder = { Text(provider.defaultModel) },
-                label = { Text("Model") },
+                label = { Text(stringResource(R.string.model)) },
                 singleLine = true
             )
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
-            Text("Wygląd", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.appearance), style = MaterialTheme.typography.titleMedium)
             ExposedDropdownMenuBox(expanded = themeExpanded, onExpandedChange = { themeExpanded = it }) {
                 OutlinedTextField(
-                    value = themeOptions.firstOrNull { it.first == themeMode }?.second ?: "Systemowy",
+                    value = themeModeLabel(themeMode),
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Motyw") },
+                    label = { Text(stringResource(R.string.theme)) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(themeExpanded) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -151,9 +156,9 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
                         .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                 )
                 ExposedDropdownMenu(expanded = themeExpanded, onDismissRequest = { themeExpanded = false }) {
-                    themeOptions.forEach { (value, label) ->
+                    themeOptions.forEach { value ->
                         DropdownMenuItem(
-                            text = { Text(label) },
+                            text = { Text(themeModeLabel(value)) },
                             onClick = {
                                 viewModel.setThemeMode(value)
                                 themeExpanded = false
@@ -171,9 +176,9 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Dynamic color", style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.dynamic_color_title), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "Kolory z tapety (Material You). Wyłącza paletę PocketCode.",
+                            stringResource(R.string.dynamic_color_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

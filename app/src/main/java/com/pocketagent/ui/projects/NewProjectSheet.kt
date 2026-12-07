@@ -16,8 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.pocketagent.R
 
 /**
  * Zawartość sheetu `new-project` (Nav Read): jedna akcja primary (pusty projekt),
@@ -36,12 +38,12 @@ fun NewProjectSheet(
             .padding(horizontal = 24.dp)
             .padding(bottom = 32.dp)
     ) {
-        Text("Nowy projekt", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.new_project), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Nazwa projektu") },
+            label = { Text(stringResource(R.string.project_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -50,18 +52,18 @@ fun NewProjectSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp)
-        ) { Text("Utwórz pusty projekt") }
+        ) { Text(stringResource(R.string.create_empty_project)) }
 
         Spacer(Modifier.height(24.dp))
         HorizontalDivider()
         Spacer(Modifier.height(16.dp))
 
         Text(
-            "Demo Workspace",
+            stringResource(R.string.demo_workspace),
             style = MaterialTheme.typography.titleSmall
         )
         Text(
-            "Projekt demo z README.md, Main.kt i build.gradle.kts oraz git init (F-54).",
+            stringResource(R.string.demo_workspace_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -70,6 +72,6 @@ fun NewProjectSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp)
-        ) { Text("Utwórz demo") }
+        ) { Text(stringResource(R.string.create_demo)) }
     }
 }

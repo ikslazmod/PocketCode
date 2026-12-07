@@ -38,9 +38,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pocketagent.R
 import com.pocketagent.domain.model.Project
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,11 +63,11 @@ fun ProjectsScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text("PocketCode") },
+                title = { Text(stringResource(R.string.projects_title)) },
                 scrollBehavior = scrollBehavior,
                 actions = {
                     IconButton(onClick = onSettingsClick) {
-                        Icon(Icons.Default.Settings, contentDescription = "Ustawienia")
+                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 }
             )
@@ -74,7 +76,7 @@ fun ProjectsScreen(
             ExtendedFloatingActionButton(
                 onClick = { showNewProject = true },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Nowy projekt") }
+                text = { Text(stringResource(R.string.new_project)) }
             )
         }
     ) { padding ->
@@ -87,18 +89,18 @@ fun ProjectsScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "Brak projektów",
+                        stringResource(R.string.projects_empty_title),
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        "Utwórz pierwszy projekt lub sklonuj z GitHuba",
+                        stringResource(R.string.projects_empty_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Button(
                         onClick = { showNewProject = true },
                         modifier = Modifier.padding(top = 16.dp)
-                    ) { Text("Nowy projekt") }
+                    ) { Text(stringResource(R.string.new_project)) }
                 }
             }
         } else {
@@ -125,7 +127,7 @@ fun ProjectsScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable(
-                                    onClickLabel = "Otwórz projekt",
+                                    onClickLabel = stringResource(R.string.open_project),
                                     onClick = { onProjectClick(project.id) }
                                 ),
                             headlineContent = { Text(project.name) },
@@ -138,7 +140,7 @@ fun ProjectsScreen(
                             }
                         )
                         IconButton(onClick = { projectToDelete = project }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Usuń projekt")
+                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.cd_delete_project))
                         }
                     }
                 }
@@ -162,16 +164,16 @@ fun ProjectsScreen(
     projectToDelete?.let { project ->
         AlertDialog(
             onDismissRequest = { projectToDelete = null },
-            title = { Text("Usunąć projekt?") },
-            text = { Text("„${project.name}” i wszystkie pliki zostaną usunięte.") },
+            title = { Text(stringResource(R.string.delete_project_title)) },
+            text = { Text(stringResource(R.string.delete_project_body, project.name)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteProject(project.id)
                     projectToDelete = null
-                }) { Text("Usuń", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { projectToDelete = null }) { Text("Anuluj") }
+                TextButton(onClick = { projectToDelete = null }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }

@@ -25,10 +25,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pocketagent.R
 
 @Composable
 fun FilesScreen(
@@ -41,11 +44,20 @@ fun FilesScreen(
     val message by viewModel.commitMessage.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
+
     LaunchedEffect(projectId) { viewModel.load(projectId) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
-        viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
+        viewModel.messages.collect { msg ->
+            val text = when (msg) {
+                FilesMessage.COMMITTED -> context.getString(R.string.snackbar_committed)
+                FilesMessage.PUSHED -> context.getString(R.string.snackbar_pushed)
+                FilesMessage.NO_TOKEN -> context.getString(R.string.error_no_github_token)
+            }
+            snackbarHostState.showSnackbar(text)
+        }
     }
 
     Scaffold(
@@ -58,7 +70,7 @@ fun FilesScreen(
             .padding(scaffoldPadding)
             .padding(16.dp)
     ) {
-        Text("Git — ${status?.branch ?: "..."}", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.git_branch, status?.branch ?: "…"), style = MaterialTheme.typography.titleMedium)
 
         if (busy) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
@@ -66,7 +78,7 @@ fun FilesScreen(
 
         if (status?.changes?.isEmpty() == true) {
             Text(
-                "Brak zmian",
+                stringResource(R.string.git_no_changes),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp)
             )
@@ -91,7 +103,7 @@ fun FilesScreen(
         OutlinedTextField(
             value = message,
             onValueChange = { viewModel.commitMessage.value = it },
-            label = { Text("Commit message") },
+            label = { Text(stringResource(R.string.commit_message)) },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth()
         )
@@ -103,11 +115,11 @@ fun FilesScreen(
             Button(
                 onClick = { viewModel.commit(projectId) },
                 enabled = !busy && message.isNotBlank()
-            ) { Text("Commit") }
+            ) { Text(stringResource(R.string.commit)) }
             OutlinedButton(
                 onClick = { viewModel.commitAndPush(projectId) },
                 enabled = !busy && message.isNotBlank()
-            ) { Text("Commit + Push") }
+            ) { Text(stringResource(R.string.commit_push)) }
         }
     }
     }
