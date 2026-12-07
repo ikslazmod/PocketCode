@@ -59,14 +59,27 @@ class GitRepositoryImpl @Inject constructor(
         gitClient.push(dir, token = token, username = username)
     }
 
-    override suspend fun cloneToNewProject(url: String, name: String, token: String?): String =
-        withContext(Dispatchers.IO) {
-            val project = projectRepository.createProject(name)
-            val dest = File(project.localPath)
-            dest.deleteRecursively()
+    override suspend fun cloneToNewProject(
+        url: String,
+        name: String,
+        token: String?,
+        githubFullName: String?
+    ): String = withContext(Dispatchers.IO) {
+        val project = projectRepository.createProject(name)
+        val dest = File(project.localPath)
+        dest.deleteRecursively()
+        try {
             gitClient.clone(url, dest, token)
-            project.id
+        } catch (e: Exception) {
+            // nie zostawiaj "martwego" projektu po nieudanym clone
+            projectRepository.deleteProject(project.id)
+            throw e
         }
+        if (githubFullName != null) {
+            projectRepository.setGithubRepo(project.id, githubFullName)
+        }
+        project.id
+    }
 
     override suspend fun getRemoteUrl(projectId: String): String? = withContext(Dispatchers.IO) {
         val dir = projectDir(projectId)

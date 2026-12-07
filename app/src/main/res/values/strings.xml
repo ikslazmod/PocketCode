@@ -25,6 +25,17 @@
     <string name="demo_workspace_desc">Projekt demo z README.md, Main.kt i build.gradle.kts oraz git init.</string>
     <string name="create_demo">Utwórz demo</string>
 
+    <!-- Klon z GitHuba (F-11/F-12) -->
+    <string name="clone_from_github">Klonuj z GitHuba</string>
+    <string name="show_my_repos">Pokaż moje repozytoria</string>
+    <string name="repos_error_prefix">Nie udało się pobrać repozytoriów:</string>
+    <string name="repos_empty">Brak repozytoriów na tym koncie.</string>
+    <string name="repo_private">prywatne</string>
+    <string name="repo_public">publiczne</string>
+    <string name="clone_repo">Klonuj %1$s</string>
+    <string name="cloning_progress">Klonowanie repozytorium, to może chwilę potrwać.</string>
+    <string name="retry">Spróbuj ponownie</string>
+
     <!-- Czat -->
     <string name="chat_input_hint">Napisz do agenta…</string>
     <string name="send">Wyślij</string>

@@ -1,10 +1,12 @@
 package com.pocketagent.di
 
 import com.pocketagent.data.repo.ChatRepositoryImpl
+import com.pocketagent.data.repo.GitHubRepositoryImpl
 import com.pocketagent.data.repo.GitRepositoryImpl
 import com.pocketagent.data.repo.ProjectRepositoryImpl
 import com.pocketagent.data.repo.SettingsRepositoryImpl
 import com.pocketagent.domain.repo.ChatRepository
+import com.pocketagent.domain.repo.GitHubRepository
 import com.pocketagent.domain.repo.GitRepository
 import com.pocketagent.domain.repo.ProjectRepository
 import com.pocketagent.domain.repo.SettingsRepository
@@ -28,4 +30,7 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindChatRepository(impl: ChatRepositoryImpl): ChatRepository
+
+    @Binds
+    abstract fun bindGitHubRepository(impl: GitHubRepositoryImpl): GitHubRepository
 }

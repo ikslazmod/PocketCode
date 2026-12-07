@@ -9,6 +9,7 @@ interface ProjectRepository {
     suspend fun getProject(id: String): Project?
     suspend fun createProject(name: String): Project
     suspend fun renameProject(id: String, newName: String)
+    suspend fun setGithubRepo(id: String, fullName: String?)
     suspend fun deleteProject(id: String)
     suspend fun touchProject(id: String)
 }

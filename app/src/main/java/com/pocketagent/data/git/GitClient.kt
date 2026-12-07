@@ -3,9 +3,11 @@ package com.pocketagent.data.git
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.api.Status
 import org.eclipse.jgit.lib.PersonIdent
+import org.eclipse.jgit.transport.RemoteRefUpdate
 import org.eclipse.jgit.transport.URIish
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -65,10 +67,23 @@ class GitClient @Inject constructor() {
     }
 
     fun push(projectDir: File, remote: String = "origin", token: String, username: String) {
-        open(projectDir).push()
+        val results = open(projectDir).push()
             .setRemote(remote)
             .setCredentialsProvider(UsernamePasswordCredentialsProvider(username, token))
             .call()
+        // JGit nie rzuca przy odrzuconym pushu — status trzeba sprawdzić w wynikach.
+        val failures = results.flatMap { result ->
+            result.remoteUpdates.mapNotNull { update ->
+                if (update.status == RemoteRefUpdate.Status.OK ||
+                    update.status == RemoteRefUpdate.Status.UP_TO_DATE
+                ) null
+                else "${update.remoteName}: ${update.status}" +
+                    (result.messages.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
+            }
+        }
+        if (failures.isNotEmpty()) {
+            throw IOException("Push odrzucony przez remote: ${failures.joinToString("; ")}")
+        }
     }
 
     fun clone(url: String, destDir: File, token: String?, username: String = "x-access-token") {

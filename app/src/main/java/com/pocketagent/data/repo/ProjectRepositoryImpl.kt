@@ -47,6 +47,10 @@ class ProjectRepositoryImpl @Inject constructor(
         projectDao.rename(id, newName)
     }
 
+    override suspend fun setGithubRepo(id: String, fullName: String?) {
+        projectDao.getById(id)?.let { projectDao.update(it.copy(githubRepo = fullName)) }
+    }
+
     override suspend fun deleteProject(id: String) {
         projectDao.getById(id)?.let {
             File(it.localPath).deleteRecursively()
