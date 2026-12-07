@@ -13,16 +13,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.hilt.navigation.compose.HiltViewModel
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.navigation.compose.registerForComponentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pocketagent.ui.settings.SettingsViewModel
 import com.pocketagent.ui.theme.PocketAgentTheme
 import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        registerForComponentActivity(this)
         setContent {
             val themeViewModel: SettingsViewModel = hiltViewModel()
             val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
@@ -33,7 +37,6 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
 
-            // R3.1/R3.3: klasa szerokości okna z konfiguracji (compact/medium/expanded)
             val screenWidthDp = LocalConfiguration.current.screenWidthDp
             val widthSizeClass = when {
                 screenWidthDp < 600 -> WindowWidthSizeClass.Compact
@@ -43,7 +46,6 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalWindowWidthSizeClass provides widthSizeClass) {
                 PocketAgentTheme(darkTheme = darkTheme, dynamicColor = dynamicColor) {
-                    // Jedno wspólne tło dla wszystkich ekranów (bez domyślnego tła motywu XML)
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
