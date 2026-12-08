@@ -44,11 +44,31 @@ class PtyTerminalSession(
 
     init {
         val fdLinksBefore = fdLinkTargets()
+        Log.d("PtySession", "fdLinksBefore: $fdLinksBefore")
         masterFd = Os.open("/dev/ptmx", OsConstants.O_RDWR or OsConstants.O_NOCTTY, 0)
         unlockPts(masterFd!!)
-        ptsPath = discoverPtsPath(fdLinksBefore)
-        shell = spawnShell(workingDir)
-        resize(DEFAULT_COLUMNS, DEFAULT_ROWS)
+        ptsPath = try {
+            discoverPtsPath(fdLinksBefore)
+        } catch (e: Exception) {
+            Log.e("PtySession", "discoverPtsPath failed, using fallback", e)
+            // Fallback: try to guess pts path from /proc/self/fd after opening master
+            val after = fdLinkTargets()
+            val fresh = (after - fdLinksBefore).filter { it.startsWith("/dev/pts/") }
+            fresh.singleOrNull()
+                ?: throw IOException("Nie udało się odkryć pts (before=$fdLinksBefore, after=$after, fresh=$fresh)")
+        }
+        Log.d("PtySession", "ptsPath: $ptsPath")
+        shell = try {
+            spawnShell(workingDir)
+        } catch (e: Exception) {
+            Log.e("PtySession", "spawnShell failed", e)
+            throw IOException("Nie udało się uruchomić shell: ${e.message}")
+        }
+        try {
+            resize(DEFAULT_COLUMNS, DEFAULT_ROWS)
+        } catch (e: Exception) {
+            Log.w("PtySession", "resize failed (non-fatal): ${e.message}")
+        }
         pumpOutput()
         _output.tryEmit("PocketCode PTY: ${File(workingDir).name}\r\n")
     }
