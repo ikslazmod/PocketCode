@@ -27,8 +27,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import android.widget.Toast
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -58,6 +60,9 @@ fun TerminalScreen(
     val activeId by manager.activeSessionId.collectAsStateWithLifecycle()
     var output by remember { mutableStateOf("") }
     var input by remember { mutableStateOf("") }
+
+    // Context captured once per screen instance — must stay inside @Composable
+    val ctx = LocalContext.current
 
     val active = sessions.find { it.id == activeId }
 
@@ -93,7 +98,18 @@ fun TerminalScreen(
                     )
                 }
             }
-            IconButton(onClick = { manager.openSession("/") }) {
+            IconButton(
+                onClick = { 
+                    try { manager.openSession("/") }
+                    catch (e: Exception) {
+                        Toast.makeText(
+                            ctx,
+                            "Nie można utworzyć sesji: ${e.message}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            ) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.cd_new_terminal_session))
             }
         }

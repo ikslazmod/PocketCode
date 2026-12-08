@@ -48,7 +48,11 @@ class PtyTerminalSession(
             masterFd = Os.open("/dev/ptmx", OsConstants.O_RDWR, 0)
         } catch (e: IOException) {
             // /dev/ptmx may not exist yet; use the first available pseudo-terminal.
-            masterFd = Os.open("/dev/pts/$(after.first())", OsConstants.O_RDWR, 0)
+            val firstPts = after.firstOrNull()
+            if (firstPts == null) {
+                throw IOException("Nie udało się otworzyć /dev/ptmx ani nie znaleziono żadnego pts")
+            }
+            masterFd = Os.open(firstPts, OsConstants.O_RDWR, 0)
         }
         ptsPath = discoverPtsPath(before)
         shell = spawnShell(workingDir)
@@ -64,7 +68,14 @@ class PtyTerminalSession(
     private fun discoverPtsPath(before: Set<String>): String {
         val after = openablePtsPaths()
         val fresh = after - before
-        return fresh.singleOrNull()
+        val exists = mutableListOf<String>()
+        for (i in 0 until MAX_PTS_PROBE) {
+            val p = "/dev/pts/$i"
+            try { Os.stat(p); exists.add(p) } catch (_: Exception) { }
+        }
+        Log.e("PtySession", "discover: before=$before after=$after fresh=$fresh existingNodes=$exists")
+        return fresh.mapNotNull { it.substringAfterLast('/').toIntOrNull()?.let { n -> n to it } }
+            .maxByOrNull { it.first }?.second
             ?: throw IOException("Nie udało się przydzielić pts (kandydaci: $fresh)")
     }
 
@@ -73,11 +84,10 @@ class PtyTerminalSession(
         for (i in 0 until MAX_PTS_PROBE) {
             val path = "/dev/pts/$i"
             try {
-                val fd = Os.open(path, OsConstants.O_RDWR, 0)
+                val fd = Os.open(path, OsConstants.O_RDWR or OsConstants.O_NOCTTY, 0)
                 Os.close(fd)
                 result.add(path)
             } catch (e: Exception) {
-                // Diagnostyka do czasu ustabilizowania zakresu probe
                 Log.d("PtySession", "probe $path -> ${e.message}")
             }
         }
@@ -146,6 +156,6 @@ class PtyTerminalSession(
         const val DEFAULT_ROWS = 24
 
         // Numeracja pts rośnie systemowo (adbd itd.) i się nie resetuje.
-        private const val MAX_PTS_PROBE = 256
+        private const val MAX_PTS_PROBE = 4096
     }
 }

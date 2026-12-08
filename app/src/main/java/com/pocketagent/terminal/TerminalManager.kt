@@ -19,15 +19,26 @@ class TerminalManager @Inject constructor() {
     private val _activeSessionId = MutableStateFlow<String?>(null)
     val activeSessionId: StateFlow<String?> = _activeSessionId.asStateFlow()
 
+    /**
+     * Creates a new terminal session, gracefully handling PTY allocation failures.
+     * Throws TerminalSessionCreationException if the session cannot be created.
+     */
     fun openSession(workingDir: String): TerminalSession {
-        val session = PtyTerminalSession(
-            id = UUID.randomUUID().toString(),
-            title = "shell",
-            workingDir = workingDir
-        )
-        _sessions.value = _sessions.value + session
-        _activeSessionId.value = session.id
-        return session
+        try {
+            val session = PtyTerminalSession(
+                id = UUID.randomUUID().toString(),
+                title = "shell",
+                workingDir = workingDir
+            )
+            _sessions.value = _sessions.value + session
+            _activeSessionId.value = session.id
+            return session
+        } catch (e: Exception) {
+            throw TerminalSessionCreationException(
+                "Nie udało się utworzyć sesji terminala: ${e.message}",
+                cause = e
+            )
+        }
     }
 
     fun setActive(id: String) { _activeSessionId.value = id }
@@ -40,3 +51,11 @@ class TerminalManager @Inject constructor() {
         }
     }
 }
+
+/**
+ * Wyjątek rzucany gdy nie można utworzyć sesji terminala.
+ */
+class TerminalSessionCreationException(
+    override val message: String,
+    override val cause: Throwable? = null
+) : Exception(message, cause)
