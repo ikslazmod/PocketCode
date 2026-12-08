@@ -1,12 +1,4 @@
 build/
 .gradle/
+.cxx/
 local.properties
-*.iml
-.idea/
-captures/
-
-# Dokumenty robocze (lokalne) — w repo tylko README.md
-*.md
-!README.md
-terminal_logs.txt
-fresh_logs.txt
