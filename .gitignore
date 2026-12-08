@@ -8,3 +8,4 @@ captures/
 # Dokumenty robocze (lokalne) — w repo tylko README.md
 *.md
 !README.md
+terminal_logs.txt
