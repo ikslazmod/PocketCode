@@ -1,5 +1,6 @@
 package com.pocketagent.ui.terminal
 
+import android.util.Log
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,6 +103,7 @@ fun TerminalScreen(
                 onClick = { 
                     try { manager.openSession("/") }
                     catch (e: Exception) {
+                        Log.e("TerminalScreen", "Failed to open terminal session", e)
                         Toast.makeText(
                             ctx,
                             "Nie można utworzyć sesji: ${e.message}",

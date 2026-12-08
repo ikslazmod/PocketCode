@@ -1,5 +1,6 @@
 package com.pocketagent.terminal
 
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +35,7 @@ class TerminalManager @Inject constructor() {
             _activeSessionId.value = session.id
             return session
         } catch (e: Exception) {
+            Log.e("TerminalManager", "Failed to open session", e)
             throw TerminalSessionCreationException(
                 "Nie udało się utworzyć sesji terminala: ${e.message} (${e.javaClass.simpleName})",
                 cause = e
