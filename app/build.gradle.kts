@@ -10,12 +10,12 @@ plugins {
 
 android {
     namespace = "com.pocketagent"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.pocketagent"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
 
@@ -81,6 +81,8 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.encrypted.shared.preferences)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+
+    implementation(project(":agent-kit:pi-coding-agent"))
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
