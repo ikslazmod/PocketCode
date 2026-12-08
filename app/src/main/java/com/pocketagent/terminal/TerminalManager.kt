@@ -35,7 +35,7 @@ class TerminalManager @Inject constructor() {
             return session
         } catch (e: Exception) {
             throw TerminalSessionCreationException(
-                "Nie udało się utworzyć sesji terminala: ${e.message}",
+                "Nie udało się utworzyć sesji terminala: ${e.message} (${e.javaClass.simpleName})",
                 cause = e
             )
         }

@@ -68,14 +68,8 @@ class PtyTerminalSession(
     private fun discoverPtsPath(before: Set<String>): String {
         val after = openablePtsPaths()
         val fresh = after - before
-        val exists = mutableListOf<String>()
-        for (i in 0 until MAX_PTS_PROBE) {
-            val p = "/dev/pts/$i"
-            try { Os.stat(p); exists.add(p) } catch (_: Exception) { }
-        }
-        Log.e("PtySession", "discover: before=$before after=$after fresh=$fresh existingNodes=$exists")
-        return fresh.mapNotNull { it.substringAfterLast('/').toIntOrNull()?.let { n -> n to it } }
-            .maxByOrNull { it.first }?.second
+        Log.e("PtySession", "discover: before=$before after=$after fresh=$fresh")
+        return fresh.singleOrNull()
             ?: throw IOException("Nie udało się przydzielić pts (kandydaci: $fresh)")
     }
 
@@ -148,6 +142,7 @@ class PtyTerminalSession(
             "exec 0<>'$ptsPath' 1>&0 2>&0; cd '$workingDir' 2>/dev/null; exec /system/bin/sh -i"
         )
         pb.environment()["TERM"] = "xterm-256color"
+        Log.e("PtySession", "spawnShell: ptsPath=$ptsPath workingDir=$workingDir cmd=${pb.command()}")
         return pb.start()
     }
 
