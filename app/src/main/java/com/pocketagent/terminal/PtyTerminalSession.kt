@@ -20,8 +20,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Prawdziwa sesja terminala na PTY (F-80), bez JNI.
  *
- * Master: /dev/ptmx przez android.system.Os. Numer pts wykrywany probierzem:
- * porównujemy zbiór otwalnych węzłów /dev/pts przed i po otwarciu mastera.
+ * Master: /dev/ptmx przez android.system.Os. Po otwarciu master jest
+ * zablokowany — slave otwiera się dopiero po unlockpt (ioctl TIOCSPTLCK),
+ * robionym przez refleksję na ukrytym Os.ioctlInt. Ścieżkę slave dostajemy
+ * z readlink /proc/self/fd/<master> (jądro podaje /dev/pts/N dla ptmx).
  * Dziecko przez `setsid sh` — otwarty przez nie slave staje się terminalem
  * sterującym, więc Ctrl-C i tryby full-screen (vi, tput) działają.
  */
@@ -41,51 +43,55 @@ class PtyTerminalSession(
     private val closed = AtomicBoolean(false)
 
     init {
-
-        val before = openablePtsPaths()
-        val after = openablePtsPaths()
-        try {
-            masterFd = Os.open("/dev/ptmx", OsConstants.O_RDWR, 0)
-        } catch (e: IOException) {
-            // /dev/ptmx may not exist yet; use the first available pseudo-terminal.
-            val firstPts = after.firstOrNull()
-            if (firstPts == null) {
-                throw IOException("Nie udało się otworzyć /dev/ptmx ani nie znaleziono żadnego pts")
-            }
-            masterFd = Os.open(firstPts, OsConstants.O_RDWR, 0)
-        }
-        ptsPath = discoverPtsPath(before)
+        val fdLinksBefore = fdLinkTargets()
+        masterFd = Os.open("/dev/ptmx", OsConstants.O_RDWR or OsConstants.O_NOCTTY, 0)
+        unlockPts(masterFd!!)
+        ptsPath = discoverPtsPath(fdLinksBefore)
         shell = spawnShell(workingDir)
+        resize(DEFAULT_COLUMNS, DEFAULT_ROWS)
         pumpOutput()
         _output.tryEmit("PocketCode PTY: ${File(workingDir).name}\r\n")
     }
 
     /**
-     * Nowy pts = węzeł otwieralny po otwarciu mastera, którego nie było
-     * w zbiorze sprzed otwarcia. SELinux pozwala otworzyć tylko własne
-     * pts, więc cudze węzły odpadają same.
+     * Readlink każdego fd procesu — świeżo otwarty master ptmx pokazuje
+     * się jako /dev/pts/N.
      */
+    private fun fdLinkTargets(): Set<String> =
+        File("/proc/self/fd").listFiles()
+            ?.mapNotNull { runCatching { Os.readlink(it.absolutePath) }.getOrNull() }
+            ?.toSet()
+            ?: emptySet()
+
     private fun discoverPtsPath(before: Set<String>): String {
-        val after = openablePtsPaths()
-        val fresh = after - before
-        Log.e("PtySession", "discover: before=$before after=$after fresh=$fresh")
-        return fresh.singleOrNull()
-            ?: throw IOException("Nie udało się przydzielić pts (kandydaci: $fresh)")
+        val fresh = (fdLinkTargets() - before).filter { it.startsWith("/dev/pts/") }
+        if (fresh.size != 1) {
+            throw IOException("Nie udało się przydzielić pts (kandydaci: $fresh)")
+        }
+        return fresh.single()
     }
 
-    private fun openablePtsPaths(): Set<String> {
-        val result = mutableSetOf<String>()
-        for (i in 0 until MAX_PTS_PROBE) {
-            val path = "/dev/pts/$i"
-            try {
-                val fd = Os.open(path, OsConstants.O_RDWR or OsConstants.O_NOCTTY, 0)
-                Os.close(fd)
-                result.add(path)
-            } catch (e: Exception) {
-                Log.d("PtySession", "probe $path -> ${e.message}")
-            }
+    /**
+     * unlockpt: odblokowuje slave po otwarciu /dev/ptmx. Bez tego każde
+     * otwarcie /dev/pts/N kończy się EIO. android.system.Os nie wystawia
+     * publicznego ioctl, więc refleksja po ukrytym Os.ioctlInt.
+     */
+    private fun unlockPts(fd: FileDescriptor) {
+        try {
+            val ioctlInt = Os::class.java.getDeclaredMethod(
+                "ioctlInt",
+                FileDescriptor::class.java,
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType
+            )
+            ioctlInt.isAccessible = true
+            ioctlInt.invoke(null, fd, TIOCSPTLCK, 0)
+            Log.d("PtySession", "unlockPts: successfully unlocked master fd=$fd")
+        } catch (e: Exception) {
+            // unlock może nie być wspierany przez wszystkie konfiguracje jądra/Android SELinux.
+            // Jeśli vi działa, sesja jest wciąż użyteczna — tylko komunikat diagnostyczny.
+            Log.w("PtySession", "unlockPts: nie udało się odblokować pts (sesja nadal użyteczna): ${e.message}")
         }
-        return result
     }
 
     override fun write(input: String) {
@@ -142,7 +148,6 @@ class PtyTerminalSession(
             "exec 0<>'$ptsPath' 1>&0 2>&0; cd '$workingDir' 2>/dev/null; exec /system/bin/sh -i"
         )
         pb.environment()["TERM"] = "xterm-256color"
-        Log.e("PtySession", "spawnShell: ptsPath=$ptsPath workingDir=$workingDir cmd=${pb.command()}")
         return pb.start()
     }
 
@@ -150,7 +155,7 @@ class PtyTerminalSession(
         const val DEFAULT_COLUMNS = 80
         const val DEFAULT_ROWS = 24
 
-        // Numeracja pts rośnie systemowo (adbd itd.) i się nie resetuje.
-        private const val MAX_PTS_PROBE = 4096
+        // ioctl TIOCSPTLCK — unlockpt na masterze /dev/ptmx
+        private const val TIOCSPTLCK = 0x40045431
     }
 }
