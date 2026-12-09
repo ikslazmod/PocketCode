@@ -4,7 +4,7 @@ Natywna aplikacja Android (Kotlin + Jetpack Compose) zamieniająca telefon w mob
 
 ## Status
 
-Działa na urządzeniu: projekty, czat z agentem (SDK SuperPI: warstwa `pi-ai` z katalogiem dostawców/modeli + pętla `pi-agent`, streaming, przycisk Stop, historia w Room), narzędzia plikowe `read_file`/`write_file`/`edit_file`/`list_dir`/`grep`/`glob` z sandboxem względem katalogu projektu, opcjonalne narzędzie `bash` agenta (domyślnie wyłączone, opt-in w Ustawieniach), prawdziwy terminal PTY (JNI, `libpty.so`), ekran Plików z listą plików projektu, edytorem i Git (status, commit, push, `pull`, odświeżanie), ustawienia dostawcy LLM z kluczem w Keystore.
+Działa na urządzeniu: projekty, czat z agentem (transport i pętla agenta przez SDK SuperPI `pi-ai`/`pi-agent` zamiast własnego klienta Anthropic Messages API; dostawca i model wybierane w Ustawieniach, m.in. Anthropic, OpenRouter; streaming, przycisk Stop, historia w Room), narzędzia plikowe `read_file`/`write_file`/`edit_file`/`list_dir`/`grep`/`glob` z sandboxem względem katalogu projektu, opcjonalne narzędzie `bash` agenta (domyślnie wyłączone, opt-in w Ustawieniach), prawdziwy terminal PTY (JNI, `libpty.so`), ekran Plików z listą plików projektu, edytorem i Git (status, commit, push, `pull`, odświeżanie), ustawienia dostawcy LLM z kluczem w Keystore.
 W planach: GitHub OAuth Device Flow, podgląd diff, nawigacja po podkatalogach w Plikach, prawdziwe środowisko dla `bash` (rootfs), paczka F-Droid.
 
 ## Ekran startowy i nawigacja (2026-12-08)
