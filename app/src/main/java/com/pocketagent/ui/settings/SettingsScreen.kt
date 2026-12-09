@@ -70,6 +70,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val dynamicColor by viewModel.dynamicColor.collectAsStateWithLifecycle()
     val githubToken by viewModel.githubToken.collectAsStateWithLifecycle()
+    val bashEnabled by viewModel.bashEnabled.collectAsStateWithLifecycle()
 
     var providerExpanded by remember { mutableStateOf(false) }
     var themeExpanded by remember { mutableStateOf(false) }
@@ -186,6 +187,28 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
                     TextButton(onClick = { viewModel.removeGithubToken() }) {
                         Text(stringResource(R.string.github_token_remove))
                     }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            BorderedCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.agent_section), style = MaterialTheme.typography.titleMedium)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.bash_title), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.bash_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = bashEnabled, onCheckedChange = { viewModel.setBashEnabled(it) })
                 }
             }
 

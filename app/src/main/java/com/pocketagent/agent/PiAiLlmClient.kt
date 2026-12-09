@@ -7,6 +7,7 @@ import io.github.sadami3066.sora.sdk.ai.Model
 import io.github.sadami3066.sora.sdk.ai.Models
 import io.github.sadami3066.sora.sdk.ai.RunSignal
 import io.github.sadami3066.sora.sdk.ai.StreamOptions
+import io.github.sadami3066.sora.sdk.agent.StreamFn
 import io.github.sadami3066.sora.sdk.ai.auth.Credential
 import io.github.sadami3066.sora.sdk.ai.auth.CredentialInfo
 import io.github.sadami3066.sora.sdk.ai.auth.CredentialStore
@@ -75,16 +76,42 @@ class PiAiLlmClient @Inject constructor() {
         sessionId: String,
         context: Context,
         signal: RunSignal,
-    ): AssistantMessageEventStream = models.stream(
-        model,
-        context,
-        StreamOptions(
-            apiKey = config.apiKey,
-            maxTokens = MAX_TOKENS,
-            sessionId = sessionId.takeIf { it.isNotBlank() },
-        ),
-        signal,
+    ): AssistantMessageEventStream = stream(
+        models, model, config, sessionId, context,
+        StreamOptions(apiKey = config.apiKey, signal = signal),
     )
+
+    /** Wariant z opcjami SDK: dokleja nasz klucz/limit tokenów/sesję, sygnał bierze z opcji pętli. */
+    suspend fun stream(
+        models: Models,
+        model: Model,
+        config: LlmConfig,
+        sessionId: String,
+        context: Context,
+        options: StreamOptions,
+    ): AssistantMessageEventStream {
+        val merged = options.copy(
+            apiKey = options.apiKey?.takeIf { it.isNotBlank() } ?: config.apiKey,
+            maxTokens = options.maxTokens ?: MAX_TOKENS,
+            sessionId = options.sessionId ?: sessionId.takeIf { it.isNotBlank() },
+        )
+        return models.stream(model, context, merged, options.signal)
+    }
+
+    /**
+     * [StreamFn] dla pętli `pi-agent` (Etap 3): kontekst SDK jest opakowaniem wiadomości,
+     * więc rozpakowujemy go do [Context] dla `Models.stream`.
+     */
+    fun streamFn(models: Models, config: LlmConfig, sessionId: String): StreamFn = { model, context, options ->
+        stream(
+            models,
+            model,
+            config,
+            sessionId,
+            Context(messages = context.messages),
+            options?.stream ?: StreamOptions(),
+        )
+    }
 
     companion object {
         const val MAX_TOKENS: Long = 4096L

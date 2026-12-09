@@ -22,4 +22,8 @@ interface SettingsRepository {
     /** Dynamic color (Material You, Android 12+). */
     fun observeDynamicColor(): Flow<Boolean>
     suspend fun setDynamicColor(enabled: Boolean)
+
+    /** Narzędzie bash dla agenta: wyłączone domyślnie, włączane jawnie w Ustawieniach (opt-in). */
+    fun observeBashEnabled(): Flow<Boolean>
+    suspend fun setBashEnabled(enabled: Boolean)
 }

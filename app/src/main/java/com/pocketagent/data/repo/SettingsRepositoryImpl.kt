@@ -31,6 +31,7 @@ class SettingsRepositoryImpl @Inject constructor(
     private val KEY_PROVIDER = stringPreferencesKey("llm_provider")
     private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
     private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+    private val KEY_BASH_ENABLED = booleanPreferencesKey("bash_enabled")
     private fun keyBaseUrl(p: String) = stringPreferencesKey("base_url_$p")
     private fun keyModel(p: String) = stringPreferencesKey("model_$p")
 
@@ -90,5 +91,12 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setDynamicColor(enabled: Boolean) {
         dataStore.edit { it[KEY_DYNAMIC_COLOR] = enabled }
+    }
+
+    override fun observeBashEnabled(): Flow<Boolean> =
+        dataStore.data.map { it[KEY_BASH_ENABLED] ?: false }
+
+    override suspend fun setBashEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_BASH_ENABLED] = enabled }
     }
 }

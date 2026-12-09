@@ -1,20 +1,22 @@
 package com.pocketagent.agent
 
-import com.pocketagent.domain.model.LlmConfig
 import com.pocketagent.domain.model.MessageRole
 import com.pocketagent.domain.repo.ChatRepository
 import com.pocketagent.domain.repo.ProjectRepository
 import com.pocketagent.domain.repo.SettingsRepository
+import io.github.sadami3066.sora.sdk.agent.Agent
+import io.github.sadami3066.sora.sdk.agent.AgentEvent as SdkAgentEvent
+import io.github.sadami3066.sora.sdk.agent.AgentInitialState
+import io.github.sadami3066.sora.sdk.agent.AgentMessage
+import io.github.sadami3066.sora.sdk.agent.AgentOptions
+import io.github.sadami3066.sora.sdk.agent.AgentTurnDecision
+import io.github.sadami3066.sora.sdk.agent.StandardAgentMessage
+import io.github.sadami3066.sora.sdk.agent.ToolExecutionMode
 import io.github.sadami3066.sora.sdk.ai.AssistantMessage
 import io.github.sadami3066.sora.sdk.ai.Content
-import io.github.sadami3066.sora.sdk.ai.Context
-import io.github.sadami3066.sora.sdk.ai.DoneEvent
-import io.github.sadami3066.sora.sdk.ai.ErrorEvent
 import io.github.sadami3066.sora.sdk.ai.Message as SdkMessage
 import io.github.sadami3066.sora.sdk.ai.Model
-import io.github.sadami3066.sora.sdk.ai.Models
 import io.github.sadami3066.sora.sdk.ai.PlainTextContent
-import io.github.sadami3066.sora.sdk.ai.RunSignal
 import io.github.sadami3066.sora.sdk.ai.StopReason
 import io.github.sadami3066.sora.sdk.ai.TextContent
 import io.github.sadami3066.sora.sdk.ai.TextDeltaEvent
@@ -50,9 +52,10 @@ private fun JsonObjectBuilder.put(key: String, value: String) = put(key, JsonPri
 private fun JsonObjectBuilder.put(key: String, value: Boolean) = put(key, JsonPrimitive(value))
 
 /**
- * Pętla agenta (F-05): LLM → tool calls → wyniki narzędzi → LLM, max [MAX_ITERATIONS] iteracji.
- * Transport i dostawcy idą przez SDK SuperPI (`pi-ai`, Etap 2); własna jest tylko
- * orkiestracja, zapis historii do Room oraz kontrakt [AgentEvent] dla UI.
+ * Pętla agenta (F-05): LLM → tool calls → wyniki narzędzi → LLM, max [MAX_ITERATIONS] tur.
+ * Orkiestracja idzie przez SDK SuperPI (`pi-agent`, Etap 3) na transporcie `pi-ai`;
+ * własna pozostaje warstwa aplikacji: konfiguracja dostawcy, zapis historii do Room
+ * (format `toolCalls`/`toolResults` bez zmian) oraz kontrakt [AgentEvent] dla UI.
  */
 @Singleton
 class AgentLoop @Inject constructor(
@@ -121,77 +124,63 @@ class AgentLoop @Inject constructor(
             projectRepository.touchProject(projectId)
 
             val root = File(project.localPath)
+            val bashEnabled = settingsRepository.observeBashEnabled().first()
+
+            // Historia PRZED zapisem nowego promptu: pętla SDK dopisze go sama przez prompt().
+            val history = chatRepository.getMessages(sessionId).toSdkMessages(model)
             chatRepository.saveMessage(sessionId, MessageRole.USER, prompt)
 
-            // Historia sesji z Room → wiadomości SDK (format Room bez zmian, F-21/F-24)
-            val transcript = chatRepository.getMessages(sessionId).toSdkMessages(model).toMutableList()
+            var runError: String? = null
+            var limitExceeded = false
+            var turnCount = 0
 
-            var iterations = 0
-            while (iterations < MAX_ITERATIONS) {
-                iterations++
-                val result = callLlm(models, model, config, sessionId, systemPrompt(project), transcript)
-                if (result.error != null) {
-                    _events.emit(AgentEvent.Error(result.error))
-                    return
-                }
-
-                // Zapisz wiadomość asystenta (tekst + toolUse) do Room i transkryptu SDK
-                val assistantText = result.text
-                val toolCallsJson = if (result.toolUses.isEmpty()) null else json.encodeToString(
-                    JsonArray(result.toolUses.map { tu ->
-                        buildJsonObject {
-                            put("type", "tool_use")
-                            put("id", tu.id)
-                            put("name", tu.name)
-                            put("input", tu.arguments)
+            val agent = Agent(
+                AgentOptions(
+                    initialState = AgentInitialState(
+                        systemPrompt = systemPrompt(project, bashEnabled),
+                        model = model,
+                        tools = tools.agentTools(root, bashEnabled),
+                        messages = history.map { StandardAgentMessage(it) },
+                    ),
+                    streamFn = llmClient.streamFn(models, config, sessionId),
+                    getApiKey = { config.apiKey },
+                    sessionId = sessionId,
+                    toolExecution = ToolExecutionMode.Sequential,
+                    finishTurn = { turn, _ ->
+                        turnCount++
+                        val hasToolCalls = turn.message.content.any { it is SdkToolCall }
+                        if (turnCount >= MAX_ITERATIONS && hasToolCalls) {
+                            limitExceeded = true
+                            AgentTurnDecision.End
+                        } else {
+                            null
                         }
-                    })
+                    },
                 )
-                chatRepository.saveMessage(
-                    sessionId,
-                    MessageRole.ASSISTANT,
-                    assistantText,
-                    toolCalls = toolCallsJson,
-                    tokensUsed = result.outputTokens
-                )
-                transcript.add(result.assistantMessage)
+            )
 
-                if (result.toolUses.isEmpty()) {
-                    _events.emit(AgentEvent.Finished(sessionId))
-                    return
-                }
-
-                // Wykonaj narzędzia; wynik trafia do Room (dotychczasowy format)
-                // i jako osobna wiadomość toolResult do transkryptu SDK.
-                for (tu in result.toolUses) {
-                    val inputJson = tu.arguments.toString()
-                    _events.emit(AgentEvent.ToolCall(tu.name, inputJson.take(200)))
-                    val toolResult = tools.execute(tu.name, inputJson, root)
-                    _events.emit(AgentEvent.ToolResult(tu.name, toolResult.text.take(200), toolResult.isError))
-                    val block = buildJsonObject {
-                        put("type", "tool_result")
-                        put("tool_use_id", tu.id)
-                        put("content", toolResult.text.take(TOOL_RESULT_MAX_CHARS))
-                        put("is_error", toolResult.isError)
-                    }
-                    chatRepository.saveMessage(
-                        sessionId,
-                        MessageRole.TOOL,
-                        toolResult.text.take(TOOL_RESULT_MAX_CHARS),
-                        toolResults = json.encodeToString(JsonArray(listOf(block)))
-                    )
-                    transcript.add(
-                        ToolResultMessage(
-                            toolCallId = tu.id,
-                            toolName = tu.name,
-                            content = listOf(TextContent(toolResult.text.take(TOOL_RESULT_MAX_CHARS))),
-                            isError = toolResult.isError,
-                            timestamp = System.currentTimeMillis(),
-                        )
-                    )
-                }
+            val unsubscribe = agent.subscribe { event, _ ->
+                val error = handleSdkEvent(event, sessionId)
+                if (error != null) runError = error
             }
-            _events.emit(AgentEvent.Error("Osiągnięto limit iteracji ($MAX_ITERATIONS). Przerwano."))
+            // Stop (F-08) anuluje job korutyny; wiążemy to z sygnałem SDK,
+            // żeby dostawca i bieżący proces shella zakończyły się od razu.
+            val handler = currentCoroutineContext().job.invokeOnCompletion { cause ->
+                if (cause is CancellationException) agent.abort()
+            }
+            try {
+                agent.prompt(prompt)
+            } finally {
+                handler.dispose()
+                unsubscribe()
+            }
+
+            val finalError = runError
+            when {
+                finalError != null -> _events.emit(AgentEvent.Error(finalError))
+                limitExceeded -> _events.emit(AgentEvent.Error("Osiągnięto limit iteracji ($MAX_ITERATIONS). Przerwano."))
+                else -> _events.emit(AgentEvent.Finished(sessionId))
+            }
         } catch (e: Exception) {
             if (e is CancellationException) {
                 _events.emit(AgentEvent.Finished(sessionId, cancelled = true))
@@ -203,91 +192,89 @@ class AgentLoop @Inject constructor(
         }
     }
 
-    private data class LlmResult(
-        val assistantMessage: AssistantMessage,
-        val text: String,
-        val toolUses: List<SdkToolCall>,
-        val outputTokens: Int,
-        val error: String?
-    )
-
-    private suspend fun callLlm(
-        models: Models,
-        model: Model,
-        config: LlmConfig,
-        sessionId: String,
-        system: String,
-        transcript: List<SdkMessage>
-    ): LlmResult {
-        val signal = RunSignal()
-        val context = Context(
-            systemPrompt = system,
-            messages = transcript,
-            tools = tools.definitions(),
-        )
-        val stream = llmClient.stream(models, model, config, sessionId, context, signal)
-
-        val streamedText = StringBuilder()
-        var finalMessage: AssistantMessage? = null
-        var error: String? = null
-
-        // Stop (F-08) anuluje job korutyny; wiążemy to z sygnałem SDK,
-        // żeby dostawca przerwał też bieżące żądanie HTTP.
-        val handler = currentCoroutineContext().job.invokeOnCompletion { cause ->
-            if (cause is CancellationException) signal.abort("Anulowano przez użytkownika")
-        }
-        try {
-            stream.events.collect { event ->
-                when (event) {
-                    is TextDeltaEvent -> {
-                        streamedText.append(event.delta)
-                        _events.emit(AgentEvent.Token(event.delta))
-                    }
-                    is DoneEvent -> finalMessage = event.message
-                    is ErrorEvent -> {
-                        finalMessage = event.error
-                        error = event.error.errorMessage?.takeIf { it.isNotBlank() }
-                            ?: "Dostawca zwrócił błąd (${event.reason})"
-                    }
-                    else -> Unit
-                }
+    /**
+     * Mapuje eventy pętli SDK na nasz [AgentEvent] dla UI oraz zapisuje zakończone
+     * wiadomości do Room. Zwraca komunikat błędu, gdy asystent zakończył się błędem dostawcy.
+     */
+    private suspend fun handleSdkEvent(event: SdkAgentEvent, sessionId: String): String? {
+        when (event) {
+            is SdkAgentEvent.MessageUpdate -> {
+                val delta = event.assistantMessageEvent as? TextDeltaEvent
+                if (delta != null) _events.emit(AgentEvent.Token(delta.delta))
             }
-        } finally {
-            handler.dispose()
+            is SdkAgentEvent.ToolExecutionStart -> {
+                _events.emit(AgentEvent.ToolCall(event.toolName, event.args.toString().take(200)))
+            }
+            is SdkAgentEvent.ToolExecutionEnd -> {
+                val text = event.result.content.filterIsInstance<TextContent>().joinToString("") { it.text }
+                _events.emit(AgentEvent.ToolResult(event.toolName, text.take(200), event.isError))
+            }
+            is SdkAgentEvent.MessageEnd -> return persistSdkMessage(event.message, sessionId)
+            else -> Unit
         }
-
-        val message = finalMessage ?: AssistantMessage(
-            content = mutableListOf<Content>().apply {
-                if (streamedText.isNotEmpty()) add(TextContent(streamedText.toString()))
-            },
-            api = model.api,
-            provider = model.provider,
-            model = model.id,
-            usage = Usage.empty(),
-            stopReason = StopReason.Stop,
-            timestamp = System.currentTimeMillis(),
-        )
-        val text = message.content.filterIsInstance<TextContent>().joinToString("") { it.text }
-            .ifEmpty { streamedText.toString() }
-        val toolUses = message.content.filterIsInstance<SdkToolCall>()
-        if (error == null && message.stopReason == StopReason.Error) {
-            error = message.errorMessage?.takeIf { it.isNotBlank() }
-                ?: "Dostawca zwrócił błąd (${message.rawStopReason ?: "error"})"
-        }
-        return LlmResult(
-            assistantMessage = message,
-            text = text,
-            toolUses = toolUses,
-            outputTokens = message.usage.output.toInt(),
-            error = error,
-        )
+        return null
     }
 
-    private fun systemPrompt(project: com.pocketagent.domain.model.Project): String {
+    /** Zapisuje jedną zakończoną wiadomość SDK do Room; user/system pomija (user zapisujemy sami przed pętlą). */
+    private suspend fun persistSdkMessage(agentMessage: AgentMessage, sessionId: String): String? {
+        val message = (agentMessage as? StandardAgentMessage)?.message ?: return null
+        return when (message) {
+            is AssistantMessage -> {
+                if (message.stopReason == StopReason.Error) {
+                    return message.errorMessage?.takeIf { it.isNotBlank() }
+                        ?: "Dostawca zwrócił błąd (${message.rawStopReason ?: "error"})"
+                }
+                if (message.stopReason == StopReason.Aborted) return null
+                val toolUses = message.content.filterIsInstance<SdkToolCall>()
+                val toolCallsJson = if (toolUses.isEmpty()) null else json.encodeToString(
+                    JsonArray(toolUses.map { tu ->
+                        buildJsonObject {
+                            put("type", "tool_use")
+                            put("id", tu.id)
+                            put("name", tu.name)
+                            put("input", tu.arguments)
+                        }
+                    })
+                )
+                chatRepository.saveMessage(
+                    sessionId,
+                    MessageRole.ASSISTANT,
+                    message.content.filterIsInstance<TextContent>().joinToString("") { it.text },
+                    toolCalls = toolCallsJson,
+                    tokensUsed = message.usage.output.toInt(),
+                )
+                null
+            }
+            is ToolResultMessage -> {
+                val text = message.content.filterIsInstance<TextContent>()
+                    .joinToString("") { it.text }
+                    .take(TOOL_RESULT_MAX_CHARS)
+                val block = buildJsonObject {
+                    put("type", "tool_result")
+                    put("tool_use_id", message.toolCallId)
+                    put("content", text)
+                    put("is_error", message.isError)
+                }
+                chatRepository.saveMessage(
+                    sessionId,
+                    MessageRole.TOOL,
+                    text,
+                    toolResults = json.encodeToString(JsonArray(listOf(block))),
+                )
+                null
+            }
+            else -> null
+        }
+    }
+
+    private fun systemPrompt(project: com.pocketagent.domain.model.Project, bashEnabled: Boolean): String {
         val sb = StringBuilder()
         sb.append("You are PocketCode, an on-device coding agent running inside an Android app. ")
         sb.append("The project working directory is: ${project.localPath}. ")
         sb.append("All file tools (read_file, write_file, list_dir, grep) resolve relative paths against this root; paths outside it are rejected. ")
+        if (bashEnabled) {
+            sb.append("The bash tool is enabled and runs `sh -c` commands in the project directory, each with a timeout; use it only when shell execution is needed and prefer file tools for edits. ")
+        }
         sb.append("Be concise, prefer editing files with the tools over dumping code, and answer in the user's language.\n")
         if (!project.agentMd.isNullOrBlank()) {
             sb.append("\n# AGENT.md (project instructions)\n${project.agentMd}\n")

@@ -7,8 +7,13 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
+import io.github.sadami3066.sora.sdk.agent.AgentTool
+import io.github.sadami3066.sora.sdk.agent.AgentToolResult
+import io.github.sadami3066.sora.sdk.ai.TextContent
 import io.github.sadami3066.sora.sdk.ai.Tool
+import io.github.sadami3066.sora.sdk.coding.tools.bashTool
 import kotlinx.serialization.json.jsonObject
+import okio.Path.Companion.toPath
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import javax.inject.Inject
@@ -76,6 +81,30 @@ class AgentTools @Inject constructor(private val json: Json) {
             }
         )
     )
+
+    /**
+     * Narzędzia jako [AgentTool] dla pętli SDK `pi-agent` (Etap 3).
+     * Nasze cztery narzędzia plikowe zachowują sandbox względem roota projektu;
+     * SDK `bash` doklejamy tylko przy włączonym opt-inie ([bashEnabled]), z androidowym
+     * [AndroidShellExecutor] (osobny proces `sh -c`, cwd = root projektu, limit czasu).
+     */
+    fun agentTools(projectRoot: File, bashEnabled: Boolean): List<AgentTool> {
+        val base = definitions().map { def ->
+            AgentTool(
+                name = def.name,
+                description = def.description,
+                parameters = def.parameters,
+                label = def.name,
+                execute = { _, args, _, _ ->
+                    val result = execute(def.name, JsonObject(args).toString(), projectRoot)
+                    AgentToolResult(content = listOf(TextContent(result.text)), isError = result.isError)
+                },
+            )
+        }
+        if (!bashEnabled) return base
+        val bash = bashTool(projectRoot.absolutePath.toPath(), AndroidShellExecutor(projectRoot)).asAgentTool()
+        return base + bash
+    }
 
     suspend fun execute(name: String, argsJson: String, projectRoot: File): ToolResult {
         val args = try {

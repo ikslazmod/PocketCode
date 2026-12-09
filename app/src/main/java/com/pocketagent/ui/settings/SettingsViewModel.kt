@@ -37,6 +37,9 @@ class SettingsViewModel @Inject constructor(
     private val _githubToken = MutableStateFlow("")
     val githubToken: StateFlow<String> = _githubToken.asStateFlow()
 
+    private val _bashEnabled = MutableStateFlow(false)
+    val bashEnabled: StateFlow<Boolean> = _bashEnabled.asStateFlow()
+
     init {
         viewModelScope.launch {
             _githubToken.value = settings.getGithubToken()
@@ -55,6 +58,9 @@ class SettingsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             settings.observeDynamicColor().collect { _dynamicColor.value = it }
+        }
+        viewModelScope.launch {
+            settings.observeBashEnabled().collect { _bashEnabled.value = it }
         }
     }
 
@@ -97,5 +103,10 @@ class SettingsViewModel @Inject constructor(
     fun removeGithubToken() {
         _githubToken.value = ""
         viewModelScope.launch { settings.saveGithubToken("") }
+    }
+
+    fun setBashEnabled(enabled: Boolean) {
+        _bashEnabled.value = enabled
+        viewModelScope.launch { settings.setBashEnabled(enabled) }
     }
 }

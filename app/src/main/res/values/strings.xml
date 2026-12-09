@@ -84,6 +84,11 @@
     <string name="github_token_desc">Personal access token z zakresem repo. Szyfrowany w Keystore, używany do push.</string>
     <string name="github_token_remove">Usuń token</string>
 
+    <!-- Agent: narzędzie bash -->
+    <string name="agent_section">Agent</string>
+    <string name="bash_title">Narzędzie bash dla agenta</string>
+    <string name="bash_desc">Wyłączone domyślnie. Po włączeniu agent może wykonywać polecenia shella w katalogu projektu, każde w osobnym procesie z limitem czasu. Bez dodatkowych pytań przy każdej komendzie.</string>
+
     <!-- Git -->
     <string name="git_branch">Git: %1$s</string>
     <string name="git_no_changes">Brak zmian</string>
