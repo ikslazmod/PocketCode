@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
+import io.github.sadami3066.sora.sdk.ai.Tool
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
@@ -25,11 +26,11 @@ class AgentTools @Inject constructor(private val json: Json) {
 
     data class ToolResult(val text: String, val isError: Boolean = false)
 
-    fun definitions(): List<ApiTool> = listOf(
-        ApiTool(
+    fun definitions(): List<Tool> = listOf(
+        Tool(
             name = "read_file",
             description = "Czyta plik tekstowy z projektu. Opcjonalnie fragment (offset/limit w liniach, 1-based).",
-            inputSchema = buildJsonObject {
+            parameters = buildJsonObject {
                 put("type", "object")
                 putJsonObject("properties") {
                     put("path", stringSchema("Ścieżka względem katalogu projektu, np. \"app/src/Main.kt\""))
@@ -39,10 +40,10 @@ class AgentTools @Inject constructor(private val json: Json) {
                 put("required", JsonArray(listOf(JsonPrimitive("path"))))
             }
         ),
-        ApiTool(
+        Tool(
             name = "write_file",
             description = "Zapisuje (lub nadpisuje) plik w projekcie, tworząc katalogi po drodze.",
-            inputSchema = buildJsonObject {
+            parameters = buildJsonObject {
                 put("type", "object")
                 putJsonObject("properties") {
                     put("path", stringSchema("Ścieżka względem katalogu projektu"))
@@ -51,20 +52,20 @@ class AgentTools @Inject constructor(private val json: Json) {
                 put("required", JsonArray(listOf(JsonPrimitive("path"), JsonPrimitive("content"))))
             }
         ),
-        ApiTool(
+        Tool(
             name = "list_dir",
             description = "Listuje katalog projektu (max 500 wpisów). Katalogi mają końcówkę '/'.",
-            inputSchema = buildJsonObject {
+            parameters = buildJsonObject {
                 put("type", "object")
                 putJsonObject("properties") {
                     put("path", stringSchema("Katalog względem roota projektu (domyślnie \".\")"))
                 }
             }
         ),
-        ApiTool(
+        Tool(
             name = "grep",
             description = "Szuka wzorca regex w plikach projektu (max 200 plików, max 100 trafień). Zwraca \"path:linia: treść\".",
-            inputSchema = buildJsonObject {
+            parameters = buildJsonObject {
                 put("type", "object")
                 putJsonObject("properties") {
                     put("pattern", stringSchema("Wzorzec regex (Java Regex)"))

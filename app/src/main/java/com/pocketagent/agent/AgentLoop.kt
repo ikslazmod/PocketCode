@@ -1,17 +1,37 @@
 package com.pocketagent.agent
 
-import com.pocketagent.domain.model.LlmProvider
+import com.pocketagent.domain.model.LlmConfig
 import com.pocketagent.domain.model.MessageRole
 import com.pocketagent.domain.repo.ChatRepository
 import com.pocketagent.domain.repo.ProjectRepository
 import com.pocketagent.domain.repo.SettingsRepository
+import io.github.sadami3066.sora.sdk.ai.AssistantMessage
+import io.github.sadami3066.sora.sdk.ai.Content
+import io.github.sadami3066.sora.sdk.ai.Context
+import io.github.sadami3066.sora.sdk.ai.DoneEvent
+import io.github.sadami3066.sora.sdk.ai.ErrorEvent
+import io.github.sadami3066.sora.sdk.ai.Message as SdkMessage
+import io.github.sadami3066.sora.sdk.ai.Model
+import io.github.sadami3066.sora.sdk.ai.Models
+import io.github.sadami3066.sora.sdk.ai.PlainTextContent
+import io.github.sadami3066.sora.sdk.ai.RunSignal
+import io.github.sadami3066.sora.sdk.ai.StopReason
+import io.github.sadami3066.sora.sdk.ai.TextContent
+import io.github.sadami3066.sora.sdk.ai.TextDeltaEvent
+import io.github.sadami3066.sora.sdk.ai.ToolCall as SdkToolCall
+import io.github.sadami3066.sora.sdk.ai.ToolResultMessage
+import io.github.sadami3066.sora.sdk.ai.Usage
+import io.github.sadami3066.sora.sdk.ai.UserMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -19,8 +39,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,15 +51,15 @@ private fun JsonObjectBuilder.put(key: String, value: Boolean) = put(key, JsonPr
 
 /**
  * Pętla agenta (F-05): LLM → tool calls → wyniki narzędzi → LLM, max [MAX_ITERATIONS] iteracji.
- * Streamuje tokeny przez [events], a wszystkie wiadomości zapisuje do Room (F-21/F-24).
- * Na razie obsługiwany provider: Anthropic Messages API (SSE).
+ * Transport i dostawcy idą przez SDK SuperPI (`pi-ai`, Etap 2); własna jest tylko
+ * orkiestracja, zapis historii do Room oraz kontrakt [AgentEvent] dla UI.
  */
 @Singleton
 class AgentLoop @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val projectRepository: ProjectRepository,
     private val chatRepository: ChatRepository,
-    private val anthropicClient: AnthropicClient,
+    private val llmClient: PiAiLlmClient,
     private val tools: AgentTools,
     private val json: Json
 ) {
@@ -72,13 +93,29 @@ class AgentLoop @Inject constructor(
                 return
             }
             val provider = settingsRepository.observeSelectedProvider().first()
-            val config = settingsRepository.getConfig(provider)
-            if (config.apiKey.isBlank()) {
+            val rawConfig = settingsRepository.getConfig(provider)
+            if (rawConfig.apiKey.isBlank()) {
                 _events.emit(AgentEvent.Error("Brak klucza API dla ${provider.displayName}. Dodaj go w Ustawieniach."))
                 return
             }
-            if (provider != LlmProvider.ANTHROPIC) {
-                _events.emit(AgentEvent.Error("F-05: na razie obsługiwany jest tylko Anthropic (Messages API). Wybrany: ${provider.displayName}."))
+            val config = rawConfig.copy(
+                model = rawConfig.model.ifBlank { provider.defaultModel }.trim(),
+                baseUrl = rawConfig.baseUrl.trim().trimEnd('/').ifBlank { provider.defaultBaseUrl },
+            )
+            if (config.model.isBlank()) {
+                _events.emit(AgentEvent.Error("Brak modelu dla ${provider.displayName}. Ustaw model w Ustawieniach."))
+                return
+            }
+            if (config.baseUrl.isBlank()) {
+                _events.emit(AgentEvent.Error("Brak adresu API dla ${provider.displayName}. Ustaw base URL w Ustawieniach."))
+                return
+            }
+            val (models, model) = try {
+                llmClient.resolve(config)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit(AgentEvent.Error("Nie udało się skonfigurować dostawcy ${provider.displayName}: ${e.message ?: e.javaClass.simpleName}"))
                 return
             }
             projectRepository.touchProject(projectId)
@@ -86,19 +123,19 @@ class AgentLoop @Inject constructor(
             val root = File(project.localPath)
             chatRepository.saveMessage(sessionId, MessageRole.USER, prompt)
 
-            // Historia sesji z Room → format API
-            val history = chatRepository.getMessages(sessionId).map { it.toApiMessage() }.toMutableList()
+            // Historia sesji z Room → wiadomości SDK (format Room bez zmian, F-21/F-24)
+            val transcript = chatRepository.getMessages(sessionId).toSdkMessages(model).toMutableList()
 
             var iterations = 0
             while (iterations < MAX_ITERATIONS) {
                 iterations++
-                val result = callLlm(config, project, history)
+                val result = callLlm(models, model, config, sessionId, systemPrompt(project), transcript)
                 if (result.error != null) {
                     _events.emit(AgentEvent.Error(result.error))
                     return
                 }
 
-                // Zapisz wiadomość asystenta (tekst + tool_use) do Room i historii
+                // Zapisz wiadomość asystenta (tekst + toolUse) do Room i transkryptu SDK
                 val assistantText = result.text
                 val toolCallsJson = if (result.toolUses.isEmpty()) null else json.encodeToString(
                     JsonArray(result.toolUses.map { tu ->
@@ -106,7 +143,7 @@ class AgentLoop @Inject constructor(
                             put("type", "tool_use")
                             put("id", tu.id)
                             put("name", tu.name)
-                            put("input", json.parseToJsonElement(tu.inputJson))
+                            put("input", tu.arguments)
                         }
                     })
                 )
@@ -117,18 +154,19 @@ class AgentLoop @Inject constructor(
                     toolCalls = toolCallsJson,
                     tokensUsed = result.outputTokens
                 )
-                history.add(ApiMessage("assistant", assistantContent(assistantText, result.toolUses)))
+                transcript.add(result.assistantMessage)
 
                 if (result.toolUses.isEmpty()) {
                     _events.emit(AgentEvent.Finished(sessionId))
                     return
                 }
 
-                // Wykonaj narzędzia i wyślij wyniki jako kolejną wiadomość "user"
-                val toolResultBlocks = mutableListOf<JsonObject>()
+                // Wykonaj narzędzia; wynik trafia do Room (dotychczasowy format)
+                // i jako osobna wiadomość toolResult do transkryptu SDK.
                 for (tu in result.toolUses) {
-                    _events.emit(AgentEvent.ToolCall(tu.name, tu.inputJson.take(200)))
-                    val toolResult = tools.execute(tu.name, tu.inputJson, root)
+                    val inputJson = tu.arguments.toString()
+                    _events.emit(AgentEvent.ToolCall(tu.name, inputJson.take(200)))
+                    val toolResult = tools.execute(tu.name, inputJson, root)
                     _events.emit(AgentEvent.ToolResult(tu.name, toolResult.text.take(200), toolResult.isError))
                     val block = buildJsonObject {
                         put("type", "tool_result")
@@ -136,19 +174,26 @@ class AgentLoop @Inject constructor(
                         put("content", toolResult.text.take(TOOL_RESULT_MAX_CHARS))
                         put("is_error", toolResult.isError)
                     }
-                    toolResultBlocks.add(block)
                     chatRepository.saveMessage(
                         sessionId,
                         MessageRole.TOOL,
                         toolResult.text.take(TOOL_RESULT_MAX_CHARS),
                         toolResults = json.encodeToString(JsonArray(listOf(block)))
                     )
+                    transcript.add(
+                        ToolResultMessage(
+                            toolCallId = tu.id,
+                            toolName = tu.name,
+                            content = listOf(TextContent(toolResult.text.take(TOOL_RESULT_MAX_CHARS))),
+                            isError = toolResult.isError,
+                            timestamp = System.currentTimeMillis(),
+                        )
+                    )
                 }
-                history.add(ApiMessage("user", JsonArray(toolResultBlocks)))
             }
             _events.emit(AgentEvent.Error("Osiągnięto limit iteracji ($MAX_ITERATIONS). Przerwano."))
         } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) {
+            if (e is CancellationException) {
                 _events.emit(AgentEvent.Finished(sessionId, cancelled = true))
                 throw e
             }
@@ -158,78 +203,84 @@ class AgentLoop @Inject constructor(
         }
     }
 
-    private data class ToolUse(val id: String, val name: String, val inputJson: String)
-
     private data class LlmResult(
+        val assistantMessage: AssistantMessage,
         val text: String,
-        val toolUses: List<ToolUse>,
+        val toolUses: List<SdkToolCall>,
         val outputTokens: Int,
         val error: String?
     )
 
     private suspend fun callLlm(
-        config: com.pocketagent.domain.model.LlmConfig,
-        project: com.pocketagent.domain.model.Project,
-        history: List<ApiMessage>
+        models: Models,
+        model: Model,
+        config: LlmConfig,
+        sessionId: String,
+        system: String,
+        transcript: List<SdkMessage>
     ): LlmResult {
-        val request = MessagesRequest(
-            model = config.model.ifBlank { config.provider.defaultModel },
-            maxTokens = MAX_TOKENS,
-            system = systemPrompt(project),
-            messages = history,
-            tools = tools.definitions()
+        val signal = RunSignal()
+        val context = Context(
+            systemPrompt = system,
+            messages = transcript,
+            tools = tools.definitions(),
         )
-        val text = StringBuilder()
-        val toolUses = mutableListOf<ToolUse>()
-        var currentToolId: String? = null
-        var currentToolName: String? = null
-        val currentToolInput = StringBuilder()
-        var outputTokens = 0
+        val stream = llmClient.stream(models, model, config, sessionId, context, signal)
+
+        val streamedText = StringBuilder()
+        var finalMessage: AssistantMessage? = null
         var error: String? = null
 
-        anthropicClient.stream(config, request).collect { event ->
-            when (event) {
-                is StreamEvent.TextDelta -> {
-                    text.append(event.text)
-                    _events.emit(AgentEvent.Token(event.text))
-                }
-                is StreamEvent.ToolUseStart -> {
-                    currentToolId = event.id
-                    currentToolName = event.name
-                    currentToolInput.setLength(0)
-                }
-                is StreamEvent.ToolInputDelta -> currentToolInput.append(event.partialJson)
-                is StreamEvent.BlockStop -> {
-                    val id = currentToolId
-                    val name = currentToolName
-                    if (id != null && name != null) {
-                        toolUses.add(ToolUse(id, name, currentToolInput.toString().ifEmpty { "{}" }))
+        // Stop (F-08) anuluje job korutyny; wiążemy to z sygnałem SDK,
+        // żeby dostawca przerwał też bieżące żądanie HTTP.
+        val handler = currentCoroutineContext().job.invokeOnCompletion { cause ->
+            if (cause is CancellationException) signal.abort("Anulowano przez użytkownika")
+        }
+        try {
+            stream.events.collect { event ->
+                when (event) {
+                    is TextDeltaEvent -> {
+                        streamedText.append(event.delta)
+                        _events.emit(AgentEvent.Token(event.delta))
                     }
-                    currentToolId = null
-                    currentToolName = null
+                    is DoneEvent -> finalMessage = event.message
+                    is ErrorEvent -> {
+                        finalMessage = event.error
+                        error = event.error.errorMessage?.takeIf { it.isNotBlank() }
+                            ?: "Dostawca zwrócił błąd (${event.reason})"
+                    }
+                    else -> Unit
                 }
-                is StreamEvent.Usage -> outputTokens = event.outputTokens
-                is StreamEvent.Error -> error = event.message
-                else -> Unit
             }
+        } finally {
+            handler.dispose()
         }
-        return LlmResult(text.toString(), toolUses, outputTokens, error)
-    }
 
-    private fun assistantContent(text: String, toolUses: List<ToolUse>): kotlinx.serialization.json.JsonElement {
-        if (toolUses.isEmpty()) return JsonPrimitive(text)
-        return buildJsonArray {
-            if (text.isNotEmpty()) add(buildJsonObject {
-                put("type", "text")
-                put("text", text)
-            })
-            for (tu in toolUses) add(buildJsonObject {
-                put("type", "tool_use")
-                put("id", tu.id)
-                put("name", tu.name)
-                put("input", json.parseToJsonElement(tu.inputJson))
-            })
+        val message = finalMessage ?: AssistantMessage(
+            content = mutableListOf<Content>().apply {
+                if (streamedText.isNotEmpty()) add(TextContent(streamedText.toString()))
+            },
+            api = model.api,
+            provider = model.provider,
+            model = model.id,
+            usage = Usage.empty(),
+            stopReason = StopReason.Stop,
+            timestamp = System.currentTimeMillis(),
+        )
+        val text = message.content.filterIsInstance<TextContent>().joinToString("") { it.text }
+            .ifEmpty { streamedText.toString() }
+        val toolUses = message.content.filterIsInstance<SdkToolCall>()
+        if (error == null && message.stopReason == StopReason.Error) {
+            error = message.errorMessage?.takeIf { it.isNotBlank() }
+                ?: "Dostawca zwrócił błąd (${message.rawStopReason ?: "error"})"
         }
+        return LlmResult(
+            assistantMessage = message,
+            text = text,
+            toolUses = toolUses,
+            outputTokens = message.usage.output.toInt(),
+            error = error,
+        )
     }
 
     private fun systemPrompt(project: com.pocketagent.domain.model.Project): String {
@@ -244,35 +295,79 @@ class AgentLoop @Inject constructor(
         return sb.toString()
     }
 
-    /** Odbudowuje wiadomość API z zapisanego rekordu Room (F-24: historia sesji). */
-    private fun com.pocketagent.domain.model.Message.toApiMessage(): ApiMessage = when (role) {
-        MessageRole.USER -> ApiMessage("user", JsonPrimitive(content))
-        MessageRole.TOOL -> {
-            val blocks = toolResults?.let { tools.toolUseBlocks(it) } ?: listOf(
-                buildJsonObject {
-                    put("type", "tool_result")
-                    put("tool_use_id", "unknown")
-                    put("content", content)
+    /**
+     * Odbudowuje transkrypt SDK z rekordów Room (F-24: historia sesji).
+     * Format zapisanych toolCalls/toolResults pozostaje dotychczasowy
+     * (bloki `tool_use`/`tool_result` zapisane przez wcześniejsze wersje też się mapują).
+     */
+    private fun List<com.pocketagent.domain.model.Message>.toSdkMessages(model: Model): List<SdkMessage> {
+        val out = mutableListOf<SdkMessage>()
+        val toolNamesById = mutableMapOf<String, String>()
+        for (msg in this) {
+            when (msg.role) {
+                MessageRole.USER -> out.add(UserMessage(PlainTextContent(msg.content), msg.createdAt))
+                MessageRole.ASSISTANT -> {
+                    val uses = msg.toolCalls?.let { tools.toolUseBlocks(it) }.orEmpty()
+                    val contents = mutableListOf<Content>()
+                    if (msg.content.isNotEmpty()) contents.add(TextContent(msg.content))
+                    for (block in uses) {
+                        val id = block["id"]?.jsonPrimitive?.content.orEmpty()
+                        val name = block["name"]?.jsonPrimitive?.content.orEmpty()
+                        if (id.isNotEmpty()) toolNamesById[id] = name
+                        val args = block["input"] as? JsonObject ?: JsonObject(emptyMap())
+                        contents.add(SdkToolCall(id = id, name = name, arguments = args))
+                    }
+                    out.add(
+                        AssistantMessage(
+                            content = contents,
+                            api = model.api,
+                            provider = model.provider,
+                            model = model.id,
+                            usage = Usage.empty().apply {
+                                output = (msg.tokensUsed ?: 0).toLong()
+                                totalTokens = output
+                            },
+                            stopReason = if (uses.isEmpty()) StopReason.Stop else StopReason.ToolUse,
+                            timestamp = msg.createdAt,
+                        )
+                    )
                 }
-            )
-            ApiMessage("user", JsonArray(blocks))
+                MessageRole.TOOL -> {
+                    val blocks = msg.toolResults?.let { tools.toolUseBlocks(it) }.orEmpty()
+                    if (blocks.isEmpty()) {
+                        out.add(
+                            ToolResultMessage(
+                                toolCallId = "unknown",
+                                toolName = "tool",
+                                content = listOf(TextContent(msg.content)),
+                                isError = false,
+                                timestamp = msg.createdAt,
+                            )
+                        )
+                    } else {
+                        for (block in blocks) {
+                            val id = block["tool_use_id"]?.jsonPrimitive?.content.orEmpty()
+                            val text = (block["content"] as? JsonPrimitive)?.content
+                                ?: block["content"]?.toString().orEmpty()
+                            out.add(
+                                ToolResultMessage(
+                                    toolCallId = id,
+                                    toolName = toolNamesById[id] ?: "tool",
+                                    content = listOf(TextContent(text)),
+                                    isError = (block["is_error"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                                    timestamp = msg.createdAt,
+                                )
+                            )
+                        }
+                    }
+                }
+            }
         }
-        MessageRole.ASSISTANT -> {
-            val uses = toolCalls?.let { tools.toolUseBlocks(it) }.orEmpty()
-            if (uses.isEmpty()) ApiMessage("assistant", JsonPrimitive(content))
-            else ApiMessage("assistant", JsonArray(buildList {
-                if (content.isNotEmpty()) add(buildJsonObject {
-                    put("type", "text")
-                    put("text", content)
-                })
-                addAll(uses)
-            }))
-        }
+        return out
     }
 
     companion object {
         const val MAX_ITERATIONS = 10
-        const val MAX_TOKENS = 4096
         const val TOOL_RESULT_MAX_CHARS = 20_000
     }
 }
