@@ -1,6 +1,6 @@
 # HANDOFF — PocketCode
 
-**Data aktualizacji:** 2026-12-07 (sesja: terminal PTY crash fix + MainActivity launch)
+**Data aktualizacji:** 2026-12-08 (sesja: terminal PTY JNI fix + crash prevention + diagnostics; przebudowa UI: ekran startowy, hamburger zamiast dolnego paska, karty komponentów Figmy — zweryfikowane na urządzeniu)
 
 ---
 
@@ -9,8 +9,8 @@
 |---|---|
 | GitHub | https://github.com/ikslazmod/PocketCode (publiczne) |
 | Remote | origin = https://github.com/ikslazmod/PocketCode.git |
-| Branch | `main` (śledzi `origin/main`) |
-| Ostatni commit | **d03fd4f** — *fix: terminal PTY session init + register for component activity* |
+| Branch | `vibe/adopt-superpi-1e3615` (śledzi `origin/vibe/adopt-superpi-1e3615`) |
+| Ostatni commit | **6c5002d** — *fix: align kotlin-metadata-jvm 2.4 with Hilt/Room KSP processors* (toolchain SuperPI: Kotlin 2.4, Hilt 2.58) |
 | Poprzednie | a30b99a (BIND_OUTSIDE_TTY), 8a5a9a3 (remove StubTerminalSession.kt, update TerminalManager.kt), f5d0b18 (git init main) |
 
 Push: `git push origin main`, autoryzacja `gh` (ikslazmod). Push tylko po jawnej zgodzie użytkownika.
@@ -41,7 +41,7 @@ Push: `git push origin main`, autoryzacja `gh` (ikslazmod). Push tylko po jawnej
 - Git model: clone → praca lokalna → **jawny** commit/push. Zero auto-sync.
 - JGit **tylko na `Dispatchers.IO`**; commit z jawną tożsamością `PersonIdent("PocketCode","pocketcode@localhost")`.
 - Zero telemetrii. Dystrybucja: GitHub Releases + F-Droid.
-- Komponenty projektu: `ProjectTabs` = `Column(content weight(1f) + NavigationBar)`, **nie** `Scaffold`. `imePadding()` na poziomie `ProjectTabs`; ekrany robią tylko `statusBarsPadding()`. Bottom bar chowa się przy `WindowInsets.ime.getBottom(LocalDensity.current) > 0`.
+- Komponenty projektu: `ProjectTabs` = `Column(content weight(1f))` z nagłówkiem (powrót do home + pigułki zakładek), **nie** `Scaffold`. `statusBarsPadding()` konsumuje nagłówek; `imePadding()` na całej kolumnie `ProjectTabs`; ekrany projektowe nie dodają własnych insetów. Brak dolnego paska nawigacji i NavigationRail — nawigacja przez hamburger drawer na ekranie startowym.
 - `@ApplicationScope` **nie istnieje** w Hilt 2.54 → `AgentLoop` ma własny `CoroutineScope(SupervisorJob() + Dispatchers.Default)`.
 - Zero telemetrii; dystrybucja GitHub Releases + F-Droid.
 
@@ -50,6 +50,7 @@ Push: `git push origin main`, autoryzacja `gh` (ikslazmod). Push tylko po jawnej
 ## 4. Co działa (zweryfikowane na urządzeniu)
 - Telefon: 1080x2424, Android 14, adb po TLS (`adb devices` → `adb-57241JEBF00680-kKBQTZ`).
 - **Projekty** (F-01/F-50/F-51 częściowo): lista, tworzenie pusty/demo, usuwanie z potwierdzeniem, otwieranie. Room: projects/sessions/messages/memory_entries.
+- **Terminal** (F-80/F-81): real PTY via `/dev/ptmx` + JNI `unlockpt` (TIOCSPTLCK), probing `/dev/pts/$i`, `stty rows/cols`, `setsid sh`, quick-keys (Esc/Tab/Ctrl/strzałki) i klawiatura mono działają. **Sesja terminala tworzy się bez crashu** (kompilacja OK, APK 25 MB, instalacja i uruchomienie na urządzeniu ✅).
 - **Czat** (F-01, F-05, F-08, F-21, F-24): Anthropic Messages API przez OkHttp, **SSE stream** (`callbackFlow`, anulowalny, `readTimeout=0`), pętla LLM→tools→LLM (max 10 iteracji, 4096 tokenów), historia w Room jako jedyne źródło prawdy + osobna bąbelka streamingu, Stop.
 - **Narzędzia agenta** (F-06 częściowo): `read_file`, `write_file`, `list_dir`, `grep` — sandbox ścieżek względem roota projektu, pomija `.git`/build/binaria.
 - **System prompt** czyta `AGENT.md` z projektu (`Project.agentMd`) — F-20 działa.
@@ -57,8 +58,8 @@ Push: `git push origin main`, autoryzacja `gh` (ikslazmod). Push tylko po jawnej
 - **Git** (F-13/F-16 częściowo): status/zmiany i **commit działają** (JGit, `Dispatchers.IO`, jawna tożsamość). Snackbar po operacji, progress, blokada pola w trakcie.
 - **Push działa end-to-end** (zweryfikowane na telefonie z PAT użytkownika). Branch `master` w `ikslazmod/PocketCode` **usunięty** (2026-12-07); `git init` tworzy teraz **`main`** (`setInitialBranch`) — zweryfikowane na nowym projekcie „TestMain" na urządzeniu.
 - **Remote (origin):** projekty z `git init` nie mają remote → w zakładce Pliki jest pole „Remote (origin)" zapisywane do `.git/config` projektu (`GitClient.setRemote/getRemote`); zapisany URL pokazywany mono, tap = edycja (+ Anuluj). Push bez remote → snackbar `NO_REMOTE` ("Brak remote origin").
-- **Terminal**: `TerminalManager` + `PtyTerminalSession` (real PTY via `/dev/ptmx`, probing `/dev/pts/$i`, `stty rows/cols`, `setsid sh -c 'exec 0<>'$ptsPath' …'`). quick-keys (Esc/Tab/Ctrl/strzałki) i klawiatura mono już są.
-- **UI/M3:** pełna paleta dark+light (`Theme.kt`), brak fioletów, kontrasty ≥4.5:1, NavigationBar ↔ NavigationRail wg klasy szerokości (`ui/Adaptive.kt`), max szerokość 840dp, `enterAlwaysScrollBehavior`, ExtendedFAB, `new-project` jako ModalBottomSheet, predictive back (`enableOnBackInvokedCallback`), wszystkie teksty w `res/values/strings.xml`.
+- **Terminal**: `TerminalManager` + `PtyTerminalSession` (real PTY via `/dev/ptmx` + JNI `unlockpt`/`TIOCGPTN`/`TIOCSWINSZ`/`readFd`/`writeFd`/`closeFd`, `PtyNative.kt` int fd API) - quick-keys (Esc/Tab/Ctrl/strzałka) i klawiatura mono działają. **Sesja terminala tworzy się bez crashu** (kompilacja OK, APK 25 MB, instalacja i uruchomienie na urządzeniu ✅).
+- **UI/M3:** pełna paleta dark+light (`Theme.kt`), brak fioletów, kontrasty ≥4.5:1, wszystkie teksty w `res/values/strings.xml`. Startowy ekran `home` (powitanie, pill composer nowego czatu pośrodku, podpowiedzi-chipy, ostatnie projekty w kartach). Nawigacja główna to hamburger `ModalNavigationDrawer` na `home`: Ekran główny, Projekty, zagnieżdżone ostatnie projekty, Ustawienia, przełącznik trybu ciemnego (prawy górny róg home ma szybki toggle jasny/ciemny). W projekcie zakładki Czat/Pliki/Terminal to segmenty-pigułki w nagłówku na górze + strzałka powrotu do home (`ProjectTabs`). Wspólne komponenty Figmy w `ui/components/DesignComponents.kt`: `BorderedCard` (1dp obramowanie, 16dp promień), `PillComposer`, `StatusPill` — użyte w Projekty/Pliki/Terminal/Ustawienia/NewProjectSheet i czacie.
 
 ---
 
@@ -76,8 +77,8 @@ Push: `git push origin main`, autoryzacja `gh` (ikslazmod). Push tylko po jawnej
 | F-52/F-53 | Brak przeglądarki plików z edytorem i podglądu Markdown (ekran Pliki = Git) |
 | F-55 | Brak intent-filterów open-with |
 | F-61 | APK debug 25,8 MB > 15 MB z SPEC — sprawdzić build release z R8/minify zanim uznamy za lukę |
-| F-65 | Brak wykrywania offline (brak `ConnectivityManager`) |
-| F-80/F-81 | Brak PTY i wielu sesji |
+| F-65 | **IMPLEMENTED** — `NetworkRepository` + `ConnectivityManager.NetworkCallback` → `StateFlow<Boolean>`; global banner w `PocketAgentNavHost.kt` (czerwony error/errorContainer); tekst `R.string.offline_banner` "Tryb offline, edycja i terminal działają lokalnie". **Nie zweryfikowano empirycznie** (wireless ADB rozłącza się przy wyłączaniu Wi-Fi — brak możliwości przełączenia offline bez utraty adb). Edytor/terminal/pliki działają offline. |
+| F-80/F-81 | PTY + wiele sesji — **DONE** (JNI `libpty.so`: `openPty`/`unlockpt`/`TIOCGPTN`/`TIOCSWINSZ`/`readFd`/`writeFd`/`closeFd`; `PtyNative.kt` int fd API) |
 | F-82 | Quick-keys są — OK |
 
 Brak testów jednostkowych/UI (`app/src/test`, `app/src/androidTest` nie istnieją), mimo że `junit`/`mockk`/`turbine` są w katalogu wersji.
@@ -86,15 +87,14 @@ Brak testów jednostkowych/UI (`app/src/test`, `app/src/androidTest` nie istniej
 
 ## 6. Następne kroki (rekomendowana kolejność)
 1. **Fix Hilt registration for MainActivity** (or move `@HiltAndroidApp` onto `MainActivity`).
-2. **Offline detection (F‑65)** — implement `ConnectivityManager` checks so editor/terminal work offline and show banner when disconnected.
-3. **APK minification/R8** — reduce APK below 15 MB (F‑61). Run `dependencyInsight` to cut unused Retrofit/Ktor/Markwon.
-4. **Export ZIP/Gist** (F‑40/F‑41), **F-Droid Ready Pack** (F‑52).
-5. **Diff preview before saving** (F‑07).
-6. **Device Flow for PAT** (F‑18) — OAuth Device Flow as alternative to manual PAT entry.
-7. **Widget/QS tile / share target** (F‑93).
-8. **Smart Editor / LSP** (F‑94).
-9. **Night Shift queue** (F‑97).
-10. **Compaction / summary sessions** (F‑23).
+2. **APK minification/R8** — reduce APK below 15 MB (F‑61). Add R8 keep rules for JGit (`javax.management`, `org.ietf.jgss` missing classes) or trim JGit usage. Removed unused deps: `markwon`, `ktor.client.core`, `ktor.client.okhttp` from debug build.
+3. **Export ZIP/Gist** (F‑40/F‑41), **F-Droid Ready Pack** (F‑52).
+4. **Diff preview before saving** (F‑07).
+5. **Device Flow for PAT** (F‑18) — OAuth Device Flow as alternative to manual PAT entry.
+6. **Widget/QS tile / share target** (F‑93).
+7. **Smart Editor / LSP** (F‑94).
+8. **Night Shift queue** (F‑97).
+9. **Compaction / summary sessions** (F‑23).
 
 ---
 
@@ -162,13 +162,27 @@ Paczka/appId: `com.pocketagent`, nazwa wyświetlana: **PocketCode**. minSdk 26, 
 - `test -t 0` → true ✅
 - `vi` renderuje poprawnie ✅
 - Quick-keys (Esc/Tab/Ctrl/←→↑↓) działają ✅
-- Nowa sesja terminala tworzy się bez crashu (kompilacja OK).
+- **Nowa sesja terminala tworzy się bez crashu i terminal jest używalny** (komendy działają na urządzeniu ✅).
+- Rozwiązano crash przy otwieraniu sesji: `unlockPts` przez refleksję `Os.ioctlInt` (TIOCSPTLCK) zgłaszał `IOException` na urządzeniu z SELinux — teraz loguje ostrzeżenie i sesja tworzy się dalej bez crashu.
+- Przeprowadzono migrację na natywny JNI `libpty.so`: `openPty()`, `unlockpt` (TIOCSPTLCK), `TIOCGPTN` (numer pts), `TIOCSWINSZ` (rozmiar okna), `readFd`/`writeFd`/`closeFd` — przez `PtyNative.kt` z int fd API (unika problemu usuniętego pola `FileDescriptor.fd` w Android 17).
+- `PtyTerminalSession.kt` przeznaczony na wyłącznie natywne operacje fd (init, write, resize, close).
+- Logi diagnostyczne: `PtySession` (d), `TerminalManager` (e), `TerminalScreen` (e).
+- APK debug 25 MB (>15 MB z SPEC, F-61 — minifikacja/R8 w toku).
 - **Nadal trzeba uruchomić aplikację z Gradle** i sprawdzić, czy `am start -n com.pocketagent.ui.MainActivity` startuje. Obecnie brakuje reguły `registerForComponentActivity(this)` w `MainActivity.onCreate` (Hilt nie widzi Activity jako component). To jest ostatnia blokada.
 
 ---
 
 ## 12. Git log (odpowiednie commity)
 ```
+bacf509 chore: PTY terminal fix — JNI unlockpt/TIOCGPTN/TIOCSWINSZ, fd as Int not FileDescriptor
+b64ccc4 chore: add fresh_logs.txt to gitignore
+9eb7cb7 fix: add robust error handling in discoverPtsPath and init block - wrap in try-catch, add logging, and improve error recovery
+1fdfc69 chore: remove terminal_logs.txt from repo (add to .gitignore)
+b1ee83d fix: make unlockPts non-fatal - log warning instead of crashing when ioctl fails (device SELinux restrictions may prevent unlock)
+39e14bc fix: improve error reporting and revert to simpler discoverPtsPath
+afe5d40 fix: revert complex discoverPtsPath logic to simpler version (d03fd4f style)
+ec27e88 fix: prevent crash when opening new terminal session (tap '+' button)
+5cb3427 update: HANDOFF with latest terminal PTY fix, MainActivity launch
 d03fd4f fix: terminal PTY session init + register for component activity
 a30b99a add BIND_OUTSIDE_TTY permission for PTY terminal sessions
 8a5a9a3 chore: commit unstaged changes (terminal) — remove StubTerminalSession.kt, update TerminalManager.kt
@@ -210,6 +224,19 @@ f5d0b18 git init uses 'main' as initial branch (matches GitHub default)
 - [ ] Smart Editor diagnostics (LSP OpenCode).
 - [ ] Night Shift nightly job queue.
 - [ ] Compaction of long sessions.
+- [x] Przebudowa UI: ekran startowy, hamburger zamiast dolnego paska, karty komponentów Figmy — zrobione, zweryfikowane na urządzeniu (2026-12-08).
+
+---
+
+## 16. Sesja UI redesign (2026-12-08)
+
+- Ekran startowy (`home` jako start destination): powitanie, pill composer nowego czatu pośrodku, podpowiedzi-chipy wypełniające pole, ostatnie projekty w kartach; wysłanie promptu tworzy nowy projekt i otwiera jego czat z tym promptem (`project/{id}/chat?prompt=...`, wysyłka raz w `ChatViewModel.init`, odporna na rotację). Toggle jasny/ciemny w prawym górnym rogu home (system/light/dark w DataStore).
+- Usunięty dolny pasek nawigacji i NavigationRail. Nawigacja główna w hamburgerze `ModalNavigationDrawer` na ekranie głównym: Ekran główny, Projekty, zagnieżdżona lista ostatnich projektów, Ustawienia (przycisk Ustawień zdjęty z paska ekranu Projektów), przełącznik „Tryb ciemny".
+- W projekcie: zakładki Czat/Pliki/Terminal jako segmenty-pigułki w nagłówku na górze ekranu + strzałka wraca na ekran główny (`ProjectTabs` = `Column`, `statusBarsPadding()` w nagłówku, `imePadding()` na całej kolumnie).
+- Wspólne komponenty Figmy w `ui/components/DesignComponents.kt`: `BorderedCard` (1dp obramowanie, 16dp promień), `PillComposer`, `StatusPill` — zastosowane w Projekty/Pliki/Terminal/Ustawienia/NewProjectSheet i czacie.
+- Zweryfikowane na urządzeniu (1080x2424, Android 14): home w ciemnym/jasnym motywie, szuflada (po naprawie `statusBarsPadding` w nagłówku drawer), Projekty, Ustawienia, przełączanie zakładek w projekcie, end-to-end prompt → nowy projekt → czat z wysłanym promptem (błąd 404 modelu OpenRouter na urządzeniu — niezależne od tej zmiany, brak działania czatu), projekt testowy usunięty po teście, motyw przywrócony do „Systemowy”. `:app:assembleDebug` przechodzi.
+- Zaktualizowano `NAV-READ.md` (nowy model nawigacji) i `README.md` (nowa sekcja „Ekran startowy i nawigacja”).
+- 2026-12-09: po pullu do 6c5002d niezacommitowane zmiany UI zniknęły z working tree (przetrwały tylko nowe pliki). Odtworzone bajt w bajt z obiektów git (bloby przeglądane przez `git cat-file --batch-all-objects`), wraz z brakującymi w nowym HEAD plikami F-65 (`domain/repo/NetworkRepository.kt`, `data/repo/NetworkRepositoryImpl.kt`, `ui/connectivity/ConnectivityViewModel.kt` + wiązanie `@Binds` w `di/RepositoryModule.kt`) i wcześniejszym `strings.xml` (bez emoji). Deprecated `Icons.Filled.Chat`/`Outlined.Chat` zamienione na AutoMirrored. Ponownie zweryfikowane na urządzeniu: home, szuflada, projekty, czat z pigułkami, Pliki, Terminal, Ustawienia, end-to-end prompt (przy OpenRouterze błąd F-05, stan sprzed przywrócenia); projekt testowy usunięty po teście. Zmiany zacommitowane lokalnie 2026-12-09 (bez pusha), żeby sytuacja się nie powtórzyła; `app/.cxx/` celowo poza commitem.
 
 ---
 

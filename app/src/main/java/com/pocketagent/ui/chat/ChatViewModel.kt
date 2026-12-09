@@ -23,10 +23,13 @@ import javax.inject.Inject
 class ChatViewModel @Inject constructor(
     private val agentLoop: AgentLoop,
     private val chatRepository: ChatRepository,
-    savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     val projectId: String = checkNotNull(savedStateHandle["projectId"])
+
+    /** Prompt startowy z ekranu głównego (pole nowego czatu), do wysłania raz. */
+    private var pendingInitialPrompt: String? = savedStateHandle["prompt"]
     private val sessionId: String get() = chatRepository.sessionIdFor(projectId)
 
     private val _messages = MutableStateFlow<List<UiMessage>>(emptyList())
@@ -81,11 +84,28 @@ class ChatViewModel @Inject constructor(
                 }
             }
         }
+        // Prompt z ekranu głównego wysyłamy dopiero po uruchomieniu kolektorów
+        // powyżej (kolejność launchy na Main), żeby nie zgubić pierwszych eventów.
+        viewModelScope.launch {
+            consumeInitialPrompt()?.let { send(it) }
+        }
     }
 
     fun send(text: String) {
         if (text.isBlank() || _isRunning.value) return
         agentLoop.runAsync(prompt = text, projectId = projectId)
+    }
+
+    /**
+     * Pobiera i czyści prompt startowy z pola nowego czatu na ekranie głównym.
+     * Czyszczony też w [SavedStateHandle], żeby rotacja i odtworzenie procesu
+     * nie wysłały go ponownie.
+     */
+    fun consumeInitialPrompt(): String? {
+        val prompt = pendingInitialPrompt?.trim()?.takeIf { it.isNotEmpty() }
+        pendingInitialPrompt = null
+        savedStateHandle["prompt"] = null
+        return prompt
     }
 
     fun stop() {

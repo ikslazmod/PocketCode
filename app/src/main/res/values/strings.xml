@@ -7,6 +7,23 @@
     <string name="cancel">Anuluj</string>
     <string name="ok">OK</string>
 
+    <!-- Ekran startowy -->
+    <string name="home_greeting">Cześć!</string>
+    <string name="home_subtitle">Co dziś zbudujemy?</string>
+    <string name="home_prompt_hint">Napisz, co chcesz utworzyć</string>
+    <string name="home_hint_new_chat">Wyślij, a utworzę nowy projekt i rozpocznę czat</string>
+    <string name="home_recent">Ostatnie projekty</string>
+    <string name="home_suggestion_game">Prosta gra w Kotlinie</string>
+    <string name="home_suggestion_script">Skrypt w Pythonie do CSV</string>
+    <string name="home_suggestion_fix">Pomoc z błędem w kodzie</string>
+    <string name="home_prompt_game">Utwórz prostą grę w Kotlinie</string>
+    <string name="home_prompt_script">Napisz skrypt w Pythonie do analizy pliku CSV</string>
+    <string name="home_prompt_fix">Pomóż mi naprawić błąd w kodzie</string>
+    <string name="cd_menu">Menu</string>
+    <string name="cd_toggle_theme">Przełącz motyw jasny lub ciemny</string>
+    <string name="nav_home">Ekran główny</string>
+    <string name="nav_projects">Projekty</string>
+
     <!-- Projekty -->
     <string name="projects_title">PocketCode</string>
     <string name="projects_empty_title">Brak projektów</string>
@@ -37,7 +54,7 @@
     <string name="retry">Spróbuj ponownie</string>
 
     <!-- Czat -->
-    <string name="chat_input_hint">Napisz do agenta…</string>
+    <string name="chat_input_hint">Napisz do agenta</string>
     <string name="send">Wyślij</string>
     <string name="stop">Stop</string>
     <string name="tab_chat">Czat</string>
@@ -53,6 +70,7 @@
     <string name="model">Model</string>
     <string name="appearance">Wygląd</string>
     <string name="theme">Motyw</string>
+    <string name="theme_dark_mode">Tryb ciemny</string>
     <string name="theme_system">Systemowy</string>
     <string name="theme_light">Jasny</string>
     <string name="theme_dark">Ciemny</string>
@@ -87,24 +105,7 @@
     <string name="cd_new_terminal_session">Nowa sesja terminala</string>
     <string name="terminal_empty_no_sessions">Brak sesji terminala.\nDotknij +, aby rozpocząć.</string>
     <string name="terminal_empty_ready">Sesja gotowa. Wpisz polecenie.</string>
-    <string name="terminal_input_hint">polecenie…</string>
+    <string name="terminal_input_hint">polecenie</string>
     <string name="cd_send_command">Wyślij polecenie</string>
-
-    <!-- Home -->
-    <string name="cd_menu">Menu</string>
-    <string name="cd_toggle_theme">Przełącz motyw</string>
-    <string name="home_greeting">Cześć 👋</string>
-    <string name="home_subtitle">Twój mobilny warsztat programisty</string>
-    <string name="home_prompt_hint">Opisz, co chcesz zbudować…</string>
-    <string name="home_hint_new_chat">Nowa rozmowa</string>
-    <string name="home_prompt_game">Napisz prostą grę</string>
-    <string name="home_prompt_script">Napisz skrypt</string>
-    <string name="home_prompt_fix">Napraw błąd w kodzie</string>
-    <string name="home_suggestion_game">Gra w zgadywanie liczby w Kotlinie</string>
-    <string name="home_suggestion_script">Skrypt czyszczący pliki tymczasowe</string>
-    <string name="home_suggestion_fix">Znajdź i napraw błąd w projekcie</string>
-    <string name="home_recent">Ostatnie projekty</string>
-    <string name="nav_home">Start</string>
-    <string name="nav_projects">Projekty</string>
-    <string name="theme_dark_mode">Tryb ciemny</string>
+    <string name="offline_banner">Tryb offline, edycja i terminal działają lokalnie</string>
 </resources>
