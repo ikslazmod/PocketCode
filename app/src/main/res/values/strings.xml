@@ -8,16 +8,20 @@
     <string name="ok">OK</string>
 
     <!-- Ekran startowy -->
-    <string name="home_greeting">Cześć!</string>
-    <string name="home_subtitle">Co dziś zbudujemy?</string>
-    <string name="home_prompt_hint">Napisz, co chcesz utworzyć</string>
-    <string name="home_hint_new_chat">Wyślij, a utworzę nowy projekt i rozpocznę czat</string>
+    <string name="home_greeting">Cześć, %1$s!</string>
+    <string name="home_prompt_hint">Co dziś zbudujemy?</string>
     <string name="home_recent">Ostatnie projekty</string>
+    <string name="home_recent_empty">Utwórz projekt, a pojawi się on tutaj</string>
+    <string name="cd_voice_input">Wprowadzanie głosowe</string>
+    <string name="cd_expand_recent">Rozwiń ostatnie projekty</string>
+    <string name="cd_collapse_recent">Zwiń ostatnie projekty</string>
     <string name="home_suggestion_game">Prosta gra w Kotlinie</string>
     <string name="home_suggestion_script">Skrypt w Pythonie do CSV</string>
     <string name="home_suggestion_fix">Pomoc z błędem w kodzie</string>
+    <string name="home_suggestion_website">Strona internetowa</string>
     <string name="home_prompt_game">Utwórz prostą grę w Kotlinie</string>
     <string name="home_prompt_script">Napisz skrypt w Pythonie do analizy pliku CSV</string>
+    <string name="home_prompt_website">Utwórz stronę internetową</string>
     <string name="home_prompt_fix">Pomóż mi naprawić błąd w kodzie</string>
     <string name="cd_menu">Menu</string>
     <string name="cd_toggle_theme">Przełącz motyw jasny lub ciemny</string>
