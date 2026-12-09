@@ -11,6 +11,7 @@ plugins {
 android {
     namespace = "com.pocketagent"
     compileSdk = 36
+    ndkVersion = "27.2.13676358"
 
     defaultConfig {
         applicationId = "com.pocketagent"
@@ -21,6 +22,11 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    externalNativeBuild {
+        cmake { path("src/main/cpp/CMakeLists.txt") }
     }
 
     buildTypes {

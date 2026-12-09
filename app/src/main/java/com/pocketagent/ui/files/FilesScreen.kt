@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +56,7 @@ fun FilesScreen(
     val message by viewModel.commitMessage.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val remoteUrl by viewModel.remoteUrl.collectAsStateWithLifecycle()
+    val editor by viewModel.editor.collectAsStateWithLifecycle()
 
     var remoteInput by remember { mutableStateOf("") }
 
@@ -71,6 +73,9 @@ fun FilesScreen(
                 FilesMessage.NO_TOKEN -> context.getString(R.string.error_no_github_token)
                 FilesMessage.NO_REMOTE -> context.getString(R.string.error_no_remote)
                 FilesMessage.REMOTE_SAVED -> context.getString(R.string.snackbar_remote_saved)
+                FilesMessage.PULLED -> context.getString(R.string.snackbar_pulled)
+                FilesMessage.UP_TO_DATE -> context.getString(R.string.snackbar_up_to_date)
+                FilesMessage.FILE_SAVED -> context.getString(R.string.snackbar_file_saved)
             }
             snackbarHostState.showSnackbar(text)
         }
@@ -79,6 +84,22 @@ fun FilesScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { scaffoldPadding ->
+    val editorState = editor
+    if (editorState != null) {
+        FileEditorPane(
+            path = editorState.path,
+            content = editorState.content,
+            busy = busy,
+            error = error,
+            onBack = { viewModel.closeFile() },
+            onContentChange = { viewModel.onEditorContentChange(it) },
+            onSave = { viewModel.saveFile(projectId) },
+            modifier = modifier
+                .fillMaxSize()
+                .padding(scaffoldPadding)
+                .padding(16.dp)
+        )
+    } else {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -94,7 +115,9 @@ fun FilesScreen(
 
             val currentRemote = remoteUrl
             var editingRemote by remember(currentRemote) { mutableStateOf(currentRemote == null) }
-            if (currentRemote == null || editingRemote) {
+            if (status == null) {
+                // Status/remote jeszcze się ładuje — nie pokazujemy formularza "brak remote".
+            } else if (currentRemote == null || editingRemote) {
                 Text(
                     stringResource(R.string.remote_missing_desc),
                     style = MaterialTheme.typography.bodySmall,
@@ -145,26 +168,49 @@ fun FilesScreen(
                 )
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { viewModel.refresh(projectId) },
+                    enabled = !busy
+                ) { Text(stringResource(R.string.git_refresh)) }
+                OutlinedButton(
+                    onClick = { viewModel.pull(projectId) },
+                    enabled = !busy && currentRemote != null
+                ) { Text(stringResource(R.string.git_pull)) }
+            }
+
             if (busy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
 
         val changes = status?.changes ?: emptyList()
-        if (status?.changes?.isEmpty() == true) {
-            BorderedCard(modifier = Modifier.fillMaxWidth()) {
+        val files = status?.files ?: emptyList()
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 4.dp)
+        ) {
+            item(key = "changes-header", contentType = { "header" }) {
                 Text(
-                    stringResource(R.string.git_no_changes),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    stringResource(R.string.git_changes),
+                    style = MaterialTheme.typography.titleSmall
                 )
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 4.dp)
-            ) {
-                items(changes, key = { it.path }, contentType = { "git-change" }) { change ->
+            if (changes.isEmpty()) {
+                item(key = "no-changes", contentType = { "empty" }) {
+                    BorderedCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(R.string.git_no_changes),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                items(changes, key = { "change:${it.path}:${it.status}" }, contentType = { "git-change" }) { change ->
                     BorderedCard(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -180,6 +226,41 @@ fun FilesScreen(
                                 modifier = Modifier.padding(start = 12.dp)
                             )
                         }
+                    }
+                }
+            }
+            item(key = "files-header", contentType = { "header" }) {
+                Text(
+                    stringResource(R.string.project_files),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            if (files.isEmpty()) {
+                item(key = "no-files", contentType = { "empty" }) {
+                    BorderedCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(R.string.files_empty),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                items(files, key = { "file:$it" }, contentType = { "project-file" }) { path ->
+                    val isDirectory = path.endsWith("/")
+                    BorderedCard(
+                        onClick = if (isDirectory) null else { { viewModel.openFile(projectId, path) } },
+                        onClickLabel = if (isDirectory) null else stringResource(R.string.file_open),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = path,
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -213,5 +294,60 @@ fun FilesScreen(
             }
         }
     }
+    }
+    }
+}
+
+/** Edytor pojedynczego pliku projektu: treść mono, zapis do Room nie trafia — prosto na dysk przez repo. */
+@Composable
+private fun FileEditorPane(
+    path: String,
+    content: String,
+    busy: Boolean,
+    error: String?,
+    onBack: () -> Unit,
+    onContentChange: (String) -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack, enabled = !busy) {
+                Text(stringResource(R.string.files_back))
+            }
+        }
+        Text(
+            text = path,
+            fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        BorderedCard(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(8.dp)
+        ) {
+            OutlinedTextField(
+                value = content,
+                onValueChange = onContentChange,
+                enabled = !busy,
+                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        if (busy) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+        Button(
+            onClick = onSave,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(stringResource(R.string.file_save)) }
     }
 }

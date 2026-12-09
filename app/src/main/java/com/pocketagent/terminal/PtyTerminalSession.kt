@@ -1,10 +1,6 @@
 package com.pocketagent.terminal
 
-import android.system.ErrnoException
-import android.system.Os
-import android.system.OsConstants
 import android.util.Log
-import java.io.FileDescriptor
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,12 +14,14 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Prawdziwa sesja terminala na PTY (F-80), bez JNI.
+ * Prawdziwa sesja terminala na PTY (F-80). JNI (PtyNative) tylko do operacji
+ * na fd, których android.system.Os nie wystawia (unlockpt, TIOCGPTN,
+ * TIOCSWINSZ, read/write).
  *
- * Master: /dev/ptmx przez android.system.Os. Numer pts wykrywany probierzem:
- * porównujemy zbiór otwalnych węzłów /dev/pts przed i po otwarciu mastera.
- * Dziecko przez `setsid sh` — otwarty przez nie slave staje się terminalem
- * sterującym, więc Ctrl-C i tryby full-screen (vi, tput) działają.
+ * Master: /dev/ptmx otwierany natywnie, od razu odblokowany (bez unlockpt
+ * slave otwiera się z EIO). Numer pts z TIOCGPTN, ścieżka slave to
+ * /dev/pts/<n>. Dziecko przez `setsid sh` — otwarty przez nie slave staje się
+ * terminalem sterującym, więc Ctrl-C i tryby full-screen (vi, tput) działają.
  */
 class PtyTerminalSession(
     override val id: String,
@@ -37,59 +35,33 @@ class PtyTerminalSession(
 
     private val ptsPath: String
     private val shell: Process
-    private var masterFd: FileDescriptor? = null
+    private var masterFd = -1
     private val closed = AtomicBoolean(false)
 
     init {
-
-        val before = openablePtsPaths()
-        val after = openablePtsPaths()
-        try {
-            masterFd = Os.open("/dev/ptmx", OsConstants.O_RDWR, 0)
-        } catch (e: IOException) {
-            // /dev/ptmx may not exist yet; use the first available pseudo-terminal.
-            masterFd = Os.open("/dev/pts/$(after.first())", OsConstants.O_RDWR, 0)
+        masterFd = PtyNative.openPty()
+        if (masterFd < 0) throw IOException("Nie udało się otworzyć /dev/ptmx")
+        ptsPath = "/dev/pts/${PtyNative.ptsNumber(masterFd)}"
+        shell = try {
+            spawnShell(workingDir)
+        } catch (e: Exception) {
+            Log.e("PtySession", "spawnShell failed", e)
+            throw IOException("Nie udało się uruchomić shell: ${e.message}")
         }
-        ptsPath = discoverPtsPath(before)
-        shell = spawnShell(workingDir)
+        try {
+            PtyNative.setWinsize(masterFd, DEFAULT_ROWS, DEFAULT_COLUMNS)
+        } catch (e: Exception) {
+            Log.w("PtySession", "setWinsize failed (non-fatal): ${e.message}")
+        }
         pumpOutput()
         _output.tryEmit("PocketCode PTY: ${File(workingDir).name}\r\n")
-    }
-
-    /**
-     * Nowy pts = węzeł otwieralny po otwarciu mastera, którego nie było
-     * w zbiorze sprzed otwarcia. SELinux pozwala otworzyć tylko własne
-     * pts, więc cudze węzły odpadają same.
-     */
-    private fun discoverPtsPath(before: Set<String>): String {
-        val after = openablePtsPaths()
-        val fresh = after - before
-        return fresh.singleOrNull()
-            ?: throw IOException("Nie udało się przydzielić pts (kandydaci: $fresh)")
-    }
-
-    private fun openablePtsPaths(): Set<String> {
-        val result = mutableSetOf<String>()
-        for (i in 0 until MAX_PTS_PROBE) {
-            val path = "/dev/pts/$i"
-            try {
-                val fd = Os.open(path, OsConstants.O_RDWR, 0)
-                Os.close(fd)
-                result.add(path)
-            } catch (e: Exception) {
-                // Diagnostyka do czasu ustabilizowania zakresu probe
-                Log.d("PtySession", "probe $path -> ${e.message}")
-            }
-        }
-        return result
     }
 
     override fun write(input: String) {
         if (closed.get()) return
         scope.launch(Dispatchers.IO) {
             try {
-                val bytes = input.toByteArray(Charsets.UTF_8)
-                Os.write(masterFd, bytes, 0, bytes.size)
+                PtyNative.writeFd(masterFd, input.toByteArray(Charsets.UTF_8))
             } catch (e: Exception) {
                 _output.tryEmit("\r\n[blad zapisu: ${e.message}]\r\n")
             }
@@ -100,11 +72,9 @@ class PtyTerminalSession(
         if (closed.get()) return
         scope.launch(Dispatchers.IO) {
             try {
-                ProcessBuilder("stty", "-F", ptsPath, "rows", "$rows", "cols", "$columns")
-                    .start()
-                    .waitFor()
+                PtyNative.setWinsize(masterFd, rows, columns)
             } catch (_: Exception) {
-                // stty niedostępny — rozmiar bez zmiany
+                // rozmiar bez zmiany
             }
         }
     }
@@ -112,7 +82,7 @@ class PtyTerminalSession(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         try { shell.destroy() } catch (_: Exception) { }
-        try { Os.close(masterFd) } catch (_: Exception) { }
+        try { PtyNative.closeFd(masterFd) } catch (_: Exception) { }
         scope.cancel()
     }
 
@@ -121,9 +91,9 @@ class PtyTerminalSession(
             val buffer = ByteArray(4096)
             try {
                 while (!closed.get()) {
-                    val n = Os.read(masterFd, buffer, 0, buffer.size)
-                    if (n < 0) break
-                    if (n > 0) _output.emit(String(buffer, 0, n, Charsets.UTF_8))
+                    val n = PtyNative.readFd(masterFd, buffer)
+                    if (n <= 0) break
+                    _output.emit(String(buffer, 0, n, Charsets.UTF_8))
                 }
             } catch (_: Exception) {
                 // master zamknięty lub proces umarł — koniec sesji
@@ -144,8 +114,5 @@ class PtyTerminalSession(
     companion object {
         const val DEFAULT_COLUMNS = 80
         const val DEFAULT_ROWS = 24
-
-        // Numeracja pts rośnie systemowo (adbd itd.) i się nie resetuje.
-        private const val MAX_PTS_PROBE = 256
     }
 }

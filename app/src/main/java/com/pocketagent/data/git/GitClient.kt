@@ -1,8 +1,11 @@
 package com.pocketagent.data.git
 
+import com.pocketagent.domain.model.PullOutcome
 import org.eclipse.jgit.api.Git
+import org.eclipse.jgit.api.MergeResult
 import org.eclipse.jgit.api.Status
 import org.eclipse.jgit.lib.PersonIdent
+import org.eclipse.jgit.merge.MergeStrategy
 import org.eclipse.jgit.transport.RemoteRefUpdate
 import org.eclipse.jgit.transport.URIish
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider
@@ -83,6 +86,43 @@ class GitClient @Inject constructor() {
         }
         if (failures.isNotEmpty()) {
             throw IOException("Push odrzucony przez remote: ${failures.joinToString("; ")}")
+        }
+    }
+
+    /**
+     * `git pull` odpowiednik: fetch z [remote] i merge `origin/<bieżący branch>`
+     * do HEAD. Bez tokena działa dla publicznych repo; przy prywatnym JGit
+     * zwróci błąd uwierzytelnienia. Konflikty = wyjątek z listą plików
+     * (nie zostawiamy cichego, połowicznie scalonego drzewa bez śladu w UI).
+     */
+    fun pull(
+        projectDir: File,
+        remote: String = "origin",
+        token: String?,
+        username: String = "x-access-token"
+    ): PullOutcome {
+        val git = open(projectDir)
+        val branch = git.repository.branch
+            ?: throw IOException("Brak bieżącego brancha (puste repozytorium?)")
+        val fetch = git.fetch().setRemote(remote)
+        if (!token.isNullOrBlank()) {
+            fetch.setCredentialsProvider(UsernamePasswordCredentialsProvider(username, token))
+        }
+        fetch.call()
+        val remoteRef = git.repository.resolve("refs/remotes/$remote/$branch")
+            ?: throw IOException("Brak zdalnego brancha $remote/$branch — najpierw push albo clone")
+        val result = git.merge()
+            .include(remoteRef)
+            .setStrategy(MergeStrategy.RECURSIVE)
+            .setMessage("PocketCode: pull $remote/$branch")
+            .call()
+        return when (result.mergeStatus) {
+            MergeResult.MergeStatus.ALREADY_UP_TO_DATE -> PullOutcome.UP_TO_DATE
+            MergeResult.MergeStatus.FAST_FORWARD, MergeResult.MergeStatus.MERGED -> PullOutcome.UPDATED
+            else -> throw IOException(
+                "Pull zakończony konfliktem (${result.mergeStatus}): " +
+                    result.conflicts?.keys?.joinToString(", ").orEmpty()
+            )
         }
     }
 
