@@ -271,7 +271,7 @@ class AgentLoop @Inject constructor(
         val sb = StringBuilder()
         sb.append("You are PocketCode, an on-device coding agent running inside an Android app. ")
         sb.append("The project working directory is: ${project.localPath}. ")
-        sb.append("All file tools (read_file, write_file, list_dir, grep) resolve relative paths against this root; paths outside it are rejected. ")
+        sb.append("All file tools (read_file, write_file, edit_file, list_dir, grep, glob) resolve relative paths against this root; paths outside it are rejected. ")
         if (bashEnabled) {
             sb.append("The bash tool is enabled and runs `sh -c` commands in the project directory, each with a timeout; use it only when shell execution is needed and prefer file tools for edits. ")
         }

@@ -21,8 +21,11 @@ import javax.inject.Singleton
 
 private fun JsonObjectBuilder.put(key: String, value: String) = put(key, JsonPrimitive(value))
 
+private val IGNORED_GLOB_DIRS = setOf(".git", "build", ".gradle", ".cxx")
+private const val MAX_GLOB_SCAN_FILES = 10_000
+
 /**
- * Wbudowane narzędzia agenta (F-06, pierwsze 4: read_file, write_file, list_dir, grep).
+ * Wbudowane narzędzia agenta (F-06: read_file, write_file, edit_file, list_dir, grep, glob).
  * Wszystkie ścieżki są rozwiązywane względem katalogu projektu (sandbox) —
  * wyjście poza root przez ".." lub ścieżkę absolutną jest odrzucane.
  */
@@ -79,12 +82,39 @@ class AgentTools @Inject constructor(private val json: Json) {
                 }
                 put("required", JsonArray(listOf(JsonPrimitive("pattern"))))
             }
+        ),
+        Tool(
+            name = "edit_file",
+            description = "Edytuje plik tekstowy przez dokładne zastąpienie fragmentu old_text tekstem new_text. Bez replace_all fragment musi występować dokładnie raz.",
+            parameters = buildJsonObject {
+                put("type", "object")
+                putJsonObject("properties") {
+                    put("path", stringSchema("Ścieżka względem katalogu projektu"))
+                    put("old_text", stringSchema("Dokładny fragment do zastąpienia"))
+                    put("new_text", stringSchema("Nowy tekst w miejsce old_text"))
+                    put("replace_all", boolSchema("Zastąp wszystkie wystąpienia (domyślnie false)"))
+                }
+                put("required", JsonArray(listOf(JsonPrimitive("path"), JsonPrimitive("old_text"), JsonPrimitive("new_text"))))
+            }
+        ),
+        Tool(
+            name = "glob",
+            description = "Znajduje pliki po wzorcu glob względem katalogu projektu. Wzorzec bez ukośnika dopasowuje nazwę pliku w dowolnym katalogu; '**' obejmuje katalogi. Pomija .git, build, .gradle i .cxx.",
+            parameters = buildJsonObject {
+                put("type", "object")
+                putJsonObject("properties") {
+                    put("pattern", stringSchema("Wzorzec glob, np. \"**/*.kt\" albo \"*.md\""))
+                    put("path", stringSchema("Katalog startowy względem roota projektu (domyślnie \".\")"))
+                    put("max_results", intSchema("Maks. liczba wyników (domyślnie 200)"))
+                }
+                put("required", JsonArray(listOf(JsonPrimitive("pattern"))))
+            }
         )
     )
 
     /**
      * Narzędzia jako [AgentTool] dla pętli SDK `pi-agent` (Etap 3).
-     * Nasze cztery narzędzia plikowe zachowują sandbox względem roota projektu;
+     * Nasze narzędzia plikowe zachowują sandbox względem roota projektu;
      * SDK `bash` doklejamy tylko przy włączonym opt-inie ([bashEnabled]), z androidowym
      * [AndroidShellExecutor] (osobny proces `sh -c`, cwd = root projektu, limit czasu).
      */
@@ -119,6 +149,8 @@ class AgentTools @Inject constructor(private val json: Json) {
                 "write_file" -> writeFile(projectRoot, arg("path").orEmpty(), arg("content").orEmpty())
                 "list_dir" -> listDir(projectRoot, arg("path")?.ifEmpty { "." } ?: ".")
                 "grep" -> grep(projectRoot, arg("pattern").orEmpty(), arg("path")?.ifEmpty { "." } ?: ".", arg("max_results")?.toIntOrNull() ?: 100)
+                "edit_file" -> editFile(projectRoot, arg("path").orEmpty(), arg("old_text"), arg("new_text"), parseBoolArg(arg("replace_all")))
+                "glob" -> glob(projectRoot, arg("pattern").orEmpty(), arg("path")?.ifEmpty { "." } ?: ".", arg("max_results")?.toIntOrNull() ?: 200)
                 else -> ToolResult("Nieznane narzędzie: $name", isError = true)
             }
         } catch (e: SecurityException) {
@@ -160,6 +192,39 @@ class AgentTools @Inject constructor(private val json: Json) {
         file.parentFile?.mkdirs()
         file.writeText(content)
         return ToolResult("Zapisano ${content.toByteArray().size} B do $path")
+    }
+
+    private fun editFile(root: File, path: String, oldText: String?, newText: String?, replaceAll: Boolean): ToolResult {
+        if (path.isBlank()) return ToolResult("Brak wymaganego argumentu: path", isError = true)
+        if (oldText.isNullOrEmpty()) return ToolResult("Brak wymaganego argumentu: old_text", isError = true)
+        if (newText == null) return ToolResult("Brak wymaganego argumentu: new_text", isError = true)
+        val file = resolve(root, path)
+        if (!file.exists()) return ToolResult("Plik nie istnieje: $path", isError = true)
+        if (file.isDirectory) return ToolResult("To katalog, nie plik: $path", isError = true)
+        if (file.length() > 5L * 1024 * 1024) return ToolResult("Plik za duży (${file.length()} B), użyj write_file fragmentami", isError = true)
+        val content = file.readText()
+        val occurrences = countOccurrences(content, oldText)
+        if (occurrences == 0) return ToolResult("Nie znaleziono old_text w $path", isError = true)
+        if (occurrences > 1 && !replaceAll) {
+            return ToolResult(
+                "old_text występuje $occurrences razy w $path; doprecyzuj fragment albo ustaw replace_all=true",
+                isError = true,
+            )
+        }
+        val replacements = if (replaceAll) occurrences else 1
+        file.writeText(content.replace(oldText, newText))
+        return ToolResult("Edytowano $path (zamiana: $replacements)")
+    }
+
+    private fun countOccurrences(content: String, needle: String): Int {
+        if (needle.isEmpty()) return 0
+        var count = 0
+        var index = content.indexOf(needle)
+        while (index >= 0) {
+            count++
+            index = content.indexOf(needle, index + needle.length)
+        }
+        return count
     }
 
     private fun listDir(root: File, path: String): ToolResult {
@@ -211,6 +276,159 @@ class AgentTools @Inject constructor(private val json: Json) {
         else ToolResult("$hits trafień (przeszukano ${files.size} plików):\n${sb.toString().trimEnd()}")
     }
 
+    private fun glob(root: File, pattern: String, path: String, maxResults: Int): ToolResult {
+        if (pattern.isBlank()) return ToolResult("Brak wymaganego argumentu: pattern", isError = true)
+        val normalizedPattern = pattern.replace('\\', '/').trim().removePrefix("./").trimStart('/')
+        if (normalizedPattern.isEmpty()) return ToolResult("Pusty wzorzec glob", isError = true)
+        val matcher = GlobMatcher(normalizedPattern)
+        val base = root.canonicalFile
+        val searchRoot = resolve(root, path)
+        if (!searchRoot.exists()) return ToolResult("Ścieżka nie istnieje: $path", isError = true)
+
+        val files = mutableListOf<File>()
+        if (searchRoot.isFile) {
+            files.add(searchRoot)
+        } else {
+            collectGlobFiles(base, searchRoot, files)
+        }
+
+        val limit = maxResults.coerceIn(1, 1000)
+        val matched = files
+            .map { file -> file.canonicalFile.toRelativeString(base).replace(File.separatorChar, '/') to file }
+            .filter { (_, file) ->
+                val relativeToSearch = if (searchRoot.isFile) {
+                    file.name
+                } else {
+                    file.canonicalFile.toRelativeString(searchRoot.canonicalFile).replace(File.separatorChar, '/')
+                }
+                matcher.matches(relativeToSearch)
+            }
+            .map { it.first }
+            .distinct()
+            .sorted()
+        if (matched.isEmpty()) {
+            return ToolResult("Brak plików dla wzorca $pattern w $path (przeszukano ${files.size} plików)")
+        }
+        val shown = matched.take(limit)
+        val header = "${matched.size} plików dla wzorca $pattern:\n"
+        val suffix = if (matched.size > shown.size) "\n…i ${matched.size - shown.size} więcej" else ""
+        return ToolResult(header + shown.joinToString("\n") + suffix)
+    }
+
+    private fun collectGlobFiles(base: File, dir: File, out: MutableList<File>) {
+        if (out.size >= MAX_GLOB_SCAN_FILES) return
+        val children = dir.listFiles()?.sortedBy { it.name.lowercase() } ?: return
+        for (child in children) {
+            if (out.size >= MAX_GLOB_SCAN_FILES) return
+            val canonical = child.canonicalFile
+            if (canonical != base && !canonical.path.startsWith(base.path + File.separator)) continue
+            if (child.isDirectory) {
+                if (child.name in IGNORED_GLOB_DIRS) continue
+                collectGlobFiles(base, canonical, out)
+            } else if (child.isFile) {
+                out.add(canonical)
+            }
+        }
+    }
+
+    private class GlobMatcher(pattern: String) {
+        private val patternSegments = pattern.split('/').filter { it.isNotEmpty() }
+        private val matchBasename = patternSegments.size == 1
+        private val segmentRegexes = mutableMapOf<String, Regex?>()
+
+        fun matches(relativePath: String): Boolean {
+            if (patternSegments.isEmpty()) return false
+            val pathSegments = relativePath.split('/').filter { it.isNotEmpty() }
+            if (matchBasename) {
+                val basename = pathSegments.lastOrNull().orEmpty()
+                return segmentMatches(patternSegments[0], basename)
+            }
+            return matchSegments(0, 0, pathSegments, mutableMapOf())
+        }
+
+        private fun matchSegments(
+            patternIndex: Int,
+            pathIndex: Int,
+            pathSegments: List<String>,
+            memo: MutableMap<Pair<Int, Int>, Boolean>,
+        ): Boolean {
+            val key = patternIndex to pathIndex
+            memo[key]?.let { return it }
+            val result = when {
+                patternIndex == patternSegments.size -> pathIndex == pathSegments.size
+                patternSegments[patternIndex] == "**" -> {
+                    var matched = false
+                    var skip = pathIndex
+                    while (skip <= pathSegments.size && !matched) {
+                        matched = matchSegments(patternIndex + 1, skip, pathSegments, memo)
+                        skip++
+                    }
+                    matched
+                }
+                pathIndex >= pathSegments.size -> false
+                else -> segmentMatches(patternSegments[patternIndex], pathSegments[pathIndex]) &&
+                    matchSegments(patternIndex + 1, pathIndex + 1, pathSegments, memo)
+            }
+            memo[key] = result
+            return result
+        }
+
+        private fun segmentMatches(patternSegment: String, value: String): Boolean {
+            val regex = segmentRegexes.getOrPut(patternSegment) { segmentToRegex(patternSegment) }
+            return if (regex != null) regex.matches(value) else patternSegment == value
+        }
+
+        private fun segmentToRegex(patternSegment: String): Regex? {
+            val out = StringBuilder("^")
+            var i = 0
+            while (i < patternSegment.length) {
+                when (val c = patternSegment[i]) {
+                    '*' -> {
+                        out.append(".*")
+                        i++
+                    }
+                    '?' -> {
+                        out.append('.')
+                        i++
+                    }
+                    '[' -> {
+                        val close = patternSegment.indexOf(']', i + 1)
+                        if (close <= i + 1) {
+                            out.append("\\[")
+                            i++
+                        } else {
+                            out.append('[')
+                            var j = i + 1
+                            if (patternSegment[j] == '!') {
+                                out.append('^')
+                                j++
+                            }
+                            while (j < close) {
+                                out.append(patternSegment[j])
+                                j++
+                            }
+                            out.append(']')
+                            i = close + 1
+                        }
+                    }
+                    else -> {
+                        out.append(Regex.escape(c.toString()))
+                        i++
+                    }
+                }
+            }
+            out.append('$')
+            return try {
+                Regex(out.toString(), RegexOption.DOT_MATCHES_ALL)
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    private fun parseBoolArg(value: String?): Boolean =
+        value?.trim()?.lowercase() in setOf("true", "1")
+
     private fun isBinaryName(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()
         return ext in setOf("png", "jpg", "jpeg", "gif", "webp", "ico", "pdf", "zip", "jar", "apk", "so", "bin", "dex", "class")
@@ -223,6 +441,11 @@ class AgentTools @Inject constructor(private val json: Json) {
 
     private fun intSchema(desc: String) = buildJsonObject {
         put("type", "integer")
+        put("description", desc)
+    }
+
+    private fun boolSchema(desc: String) = buildJsonObject {
+        put("type", "boolean")
         put("description", desc)
     }
 
