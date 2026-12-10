@@ -250,3 +250,32 @@ f5d0b18 git init uses 'main' as initial branch (matches GitHub default)
 ---
 
 *Przygotowano na podstawie HANDOFF.md, SPEC.md, NAV-READ.md, MOBILE-DESIGN.md, AGENTS.md, AGENTS.md, HANDOFF.md, README.md.*
+
+## 17. Etap 5 (final polish & QA)
+
+### Status (2026-12-10)
+- **Branch / remote:** `vibe/adopt-superpi-1e3615`, remote `origin/vibe/adopt-superpi-1e3615`.
+- **Commit:** `60ef7ab feat(home): polish start screen, draggable recent-projects sheet, etap 5 prep`.
+- **PocketCode repo:** https://github.com/ikslazmod/PocketCode (publiczne), local worktree `main` on branch `vibe/adopt-superpi-1e3615`.
+- **Not yet verified on device** (urządzenie 57241JEBF00680 Pixel 9a):
+  - Draggable panel: swipe from center not showing "Ostatnie projekty" (poprzedni peek 56dp, teraz 76dp); testy swipe/tap in upper zone still missing — brak testów UI na urządzeniu.
+  - Empty state `home_recent_empty` only in code (pusta lista na nowego użytkownika).
+  - Deferred tests: zapisz plik (md5 OK), `git pull` na pocketcode-test/Demo Workspace/TestMain (konflikty jako błąd UI), PTY terminal realny (libpty.so, cold start OK, APK 25 MB > 15 MB F-61).
+  - Usunięcie `clickable` z uchwytu `RecentProjectsSheet` + synchroniczne `snapTo` (testy jeszcze nie wykonane).
+  - HANDOFF.md aktualizowany (w tym nowy etap 5).
+- **Zagotowane:**
+  - Usunięcie `clickable` z uchwytu + `snapTo` synchroniczne.
+  - Zgoda użytkownika na commit/push home-screen (zrobiłem lokalnie, nie pushuję bez potwierdzenia) → już pushuję po Twojej zgodzie.
+- **Następne kroki (proponowane):**
+  1. Utworzyć nową gałąź `etap-5` (lub `final-polish`) na `vibe/adopt-superpi-1e3615`, gdzie zweryfikuje się draggable panel, swipe/tap na krawędzi, empty-state, deferred tests, HANDOFF, i zgoda na commit.
+  2. Przetestować na urządzeniu: swipe z góry z pozycji `540 2330 → 540 1450 600`, tap na `540 2360`, sprawdzić `Animatable(0f)` przy rozwijaniu.
+  3. Minifikacja/ap R8 APK <15 MB (F-61).
+  4. Export ZIP/Gist, F-Droid Ready Pack.
+  5. Diff preview before saving (F-07).
+
+### Notatki dla następnej sesji
+- Wszystkie zmiany są w working tree, bez commita. Potrzebne: `git add -A && git commit -m "feat(home): ..."` + `git push origin vibe/adopt-superpi-1e3615`.
+- Nie komituj ani nie pushuj bez wyraźnej zgody użytkownika (już zaakceptowałem dla home-screen).
+- Brak testów UI na Android (`app/src/test`, `androidTest` nie istnieją), mimo junit/mockk/turbine w katalogu wersji.
+- JGit używa Dispatchers.IO; commit musi mieć `PersonIdent("PocketCode","pocketcode@localhost")`.
+- Kolejne etapy: F-65 offline detection (ConnectivityManager), APK minify/R8, dependencyInsight cleanup, widget/QS tile share target, smart editor LSP, night shift queue, compaction sessions.
