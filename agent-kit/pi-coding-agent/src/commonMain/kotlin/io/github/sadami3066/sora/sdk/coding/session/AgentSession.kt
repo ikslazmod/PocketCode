@@ -106,14 +106,6 @@ sealed interface SessionEvent {
     data class InputHandled(val text: String) : SessionEvent
 
     data class CustomMessageAppended(val customType: String, val entryId: String) : SessionEvent
-
-    data class McpServerStatusChanged(val name: String, val status: io.github.sadami3066.sora.sdk.coding.mcp.McpServerStatus) : SessionEvent
-
-    data class McpToolsChanged(val server: String, val added: List<String>, val removed: List<String>) : SessionEvent
-
-    data class McpLog(val server: String, val level: String, val message: String) : SessionEvent
-
-    data class McpSignInRequired(val server: String, val authorizationUrl: String) : SessionEvent
 }
 
 data class InputRequest(val text: String, val images: List<ImageContent>? = null)
@@ -160,8 +152,6 @@ class AgentSession internal constructor(
     private var operationSignal: RunSignal? = null
     private var activeOperation: CompletableDeferred<Unit>? = null
     private var operationJob: Job? = null
-    internal var mcpStatusProvider: (() -> List<io.github.sadami3066.sora.sdk.coding.mcp.McpServerStatus>)? = null
-    private var mcpManager: io.github.sadami3066.sora.sdk.coding.mcp.McpManager? = null
     private val compactingBetweenTurns = PlatformAtomicBoolean(false)
 
     init {
@@ -188,9 +178,6 @@ class AgentSession internal constructor(
             )
         }
     }
-
-    val mcp: io.github.sadami3066.sora.sdk.coding.mcp.McpManager
-        get() = mcpManager ?: throw IllegalStateException("MCP is not enabled for this session")
 
     val events: SharedFlow<SessionEvent> = sessionEvents.asSharedFlow()
 
@@ -227,19 +214,8 @@ class AgentSession internal constructor(
 
     internal fun toolNames(): Set<String> = mutableTools.mapTo(mutableSetOf()) { it.name }
 
-    internal fun attachMcpManager(manager: io.github.sadami3066.sora.sdk.coding.mcp.McpManager) {
-        mcpManager = manager
-        mcpStatusProvider = { manager.servers }
-    }
-
     internal suspend fun emitSessionEvent(event: SessionEvent) {
         sessionEvents.emit(event)
-    }
-
-    suspend fun promptMcp(server: String, name: String, args: Map<String, String> = emptyMap()) {
-        val expanded = mcp.expandPrompt(server, name, args)
-            ?: throw IllegalArgumentException("Unknown MCP prompt $server/$name")
-        prompt(expanded)
     }
 
     val systemPrompt: String get() = agent.state.systemPrompt
@@ -453,8 +429,7 @@ class AgentSession internal constructor(
     }
 
     private suspend fun runPrompt(text: String, images: List<ImageContent>?, signal: RunSignal) {
-        val mcpExpanded = mcpManager?.expandPromptCommand(text) ?: text
-        val input = runInputHooks(mcpExpanded, images, signal)
+        val input = runInputHooks(text, images, signal)
         val expanded = expandPromptTemplate(input.text, promptTemplates)
         val transformed = hooks.transformPrompt?.invoke(expanded) ?: expanded
         syncSystemPromptIfNeeded()
@@ -719,9 +694,6 @@ class AgentSession internal constructor(
         hooks.onSessionShutdown?.invoke(this)
         internalUnsubscribe?.invoke()
         internalUnsubscribe = null
-        runCatching { mcpManager?.close() }
-        mcpManager = null
-        mcpStatusProvider = null
         sessionManager.close()
         scope.cancel()
     }
@@ -777,11 +749,7 @@ class AgentSession internal constructor(
             ),
         )
         val hookExtras = hooks.extraSystemPromptSections?.invoke().orEmpty()
-        val usesToolExecute = "tool_execute" in selectedTools
-        val mcpSection = mcpStatusProvider?.invoke()?.let {
-            io.github.sadami3066.sora.sdk.coding.mcp.buildMcpServersSection(it, usesToolExecute = usesToolExecute)
-        }
-        val extras = staticSystemPromptSections + hookExtras + (mcpSection?.let { mapOf("mcp_servers" to it) } ?: emptyMap())
+        val extras = staticSystemPromptSections + hookExtras
         return mergeSystemPromptSections(base.sections, extras)
     }
 

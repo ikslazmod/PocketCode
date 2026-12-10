@@ -27,7 +27,6 @@ kotlin {
 
         commonMain.dependencies {
             api(project(":agent-kit:pi-agent"))
-            api(project(":agent-kit:pi-mcp"))
             api(libs.okio)
         }
 

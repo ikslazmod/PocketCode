@@ -33,14 +33,6 @@ import io.github.sadami3066.sora.sdk.coding.prompt.buildSystemPrompt
 import io.github.sadami3066.sora.sdk.coding.prompt.mergeSystemPromptSections
 import io.github.sadami3066.sora.sdk.coding.session.AgentSession
 import io.github.sadami3066.sora.sdk.coding.session.CodingHooks
-import io.github.sadami3066.sora.sdk.coding.mcp.DefaultMcpTransportFactory
-import io.github.sadami3066.sora.sdk.coding.mcp.McpConfigLoadResult
-import io.github.sadami3066.sora.sdk.coding.mcp.McpConfigLoader
-import io.github.sadami3066.sora.sdk.coding.mcp.McpManager
-import io.github.sadami3066.sora.sdk.coding.mcp.McpManagerCallbacks
-import io.github.sadami3066.sora.sdk.coding.mcp.McpOptions
-import io.github.sadami3066.sora.sdk.coding.mcp.McpToolSearch
-import io.github.sadami3066.sora.sdk.coding.session.CustomEntry
 import io.github.sadami3066.sora.sdk.coding.session.SessionEvent
 import io.github.sadami3066.sora.sdk.coding.session.SessionManager
 import io.github.sadami3066.sora.sdk.coding.settings.SettingsManager
@@ -54,14 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
 import io.github.sadami3066.sora.sdk.ai.RunSignal
 import okio.FileSystem
 import okio.Path
@@ -83,7 +68,6 @@ data class AgentSessionOptions(
     val extraSystemPromptSections: Map<String, String> = emptyMap(),
     val initialSystemPromptSections: Map<String, String> = emptyMap(),
     val projectTrusted: Boolean? = null,
-    val mcp: io.github.sadami3066.sora.sdk.coding.mcp.McpOptions = io.github.sadami3066.sora.sdk.coding.mcp.McpOptions(),
     val excludedSkills: Set<String> = emptySet(),
     val compactionSettingsProvider: (() -> io.github.sadami3066.sora.sdk.coding.settings.CompactionSettings)? = null,
 )
@@ -229,9 +213,6 @@ suspend fun createAgentSession(options: AgentSessionOptions): AgentSession {
         compactionSettingsProvider = options.compactionSettingsProvider,
     )
     session.start()
-    if (options.mcp.enabled) {
-        attachMcp(options, paths, settings, scope, session, options.mcp, modelRuntime, model)
-    }
     options.hooks.onSessionStart?.invoke(session)
     return session
 }
@@ -272,112 +253,6 @@ private fun replaySystemSections(messages: List<io.github.sadami3066.sora.sdk.ag
 private fun parseQueueMode(value: String): QueueMode = when (value.lowercase()) {
     "all" -> QueueMode.All
     else -> QueueMode.OneAtATime
-}
-
-private const val MCP_LOADED_TOOLS_ENTRY = "mcp_loaded_tools"
-private val MCP_RESOURCE_TOOL_NAMES = setOf("list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource")
-
-private suspend fun attachMcp(
-    options: AgentSessionOptions,
-    paths: AgentPaths,
-    settings: SettingsManager,
-    scope: CoroutineScope,
-    session: AgentSession,
-    mcpOptions: McpOptions,
-    modelRuntime: ModelRuntime,
-    model: io.github.sadami3066.sora.sdk.ai.Model,
-) {
-    val loaded = if (mcpOptions.loadConfig) {
-        McpConfigLoader(paths, options.fs, settings).load(options.env)
-    } else {
-        McpConfigLoadResult(emptyList(), emptyList())
-    }
-    val merged = LinkedHashMap<String, io.github.sadami3066.sora.sdk.mcp.config.McpServerConfig>()
-    for ((name, config) in loaded.servers) {
-        if (name !in mcpOptions.excludedServers) merged[name] = config
-    }
-    for ((name, config) in mcpOptions.servers) {
-        if (name !in mcpOptions.excludedServers) merged[name] = config
-    }
-    for (error in loaded.errors) session.emitSessionEvent(SessionEvent.SessionError(error))
-    val callbacks = McpManagerCallbacks(
-        toolsAdded = { _, tools -> session.addTools(tools) },
-        toolsRemoved = { _, names -> session.removeTools(names) },
-        statusChanged = { status -> session.emitSessionEvent(SessionEvent.McpServerStatusChanged(status.name, status)) },
-        log = { server, level, message -> session.emitSessionEvent(SessionEvent.McpLog(server, level, message)) },
-        resourceToolsChanged = { tools ->
-            session.removeTools(MCP_RESOURCE_TOOL_NAMES)
-            if (tools.isNotEmpty()) session.addTools(tools)
-        },
-        existingToolNames = { session.toolNames() },
-    )
-    val manager = McpManager(
-        options = mcpOptions,
-        factory = mcpOptions.transportFactory ?: DefaultMcpTransportFactory(options.transport, options.env),
-        scope = scope,
-        initialServers = merged,
-        callbacks = callbacks,
-        oauthHttp = options.transport,
-        oauthTokenStore = io.github.sadami3066.sora.sdk.mcp.oauth.FileMcpTokenStore(
-            io.github.sadami3066.sora.sdk.mcp.oauth.defaultMcpAuthFile(paths.agentDir),
-            options.fs,
-        ),
-        roots = if (mcpOptions.rootsEnabled) {
-            mcpOptions.roots.ifEmpty {
-                listOf(
-                    io.github.sadami3066.sora.sdk.mcp.protocol.McpRoot(
-                        uri = "file://" + options.cwd.normalized().toString(),
-                        name = options.cwd.name.ifBlank { "workspace" },
-                    ),
-                )
-            }
-        } else {
-            null
-        },
-        samplingHandler = if (mcpOptions.samplingEnabled) {
-            { request -> io.github.sadami3066.sora.sdk.coding.mcp.McpSampling.complete(modelRuntime, model, request, mcpOptions) }
-        } else {
-            null
-        },
-        elicitationHandler = mcpOptions.elicitationHandler,
-    )
-    session.attachMcpManager(manager)
-    manager.start()
-    if (mcpOptions.autoEnableToolSearch && manager.hasDeferredTools()) {
-        val search = McpToolSearch(
-            catalog = { manager.deferredCatalog() },
-            onLoaded = { names -> onMcpToolsLoaded(session, manager, names) },
-        )
-        session.addTools(listOf(search.toCodingTool()))
-    }
-    restoreLoadedMcpTools(session, manager)
-}
-
-private suspend fun onMcpToolsLoaded(session: AgentSession, manager: McpManager, names: List<String>) {
-    val tools = manager.loadDeferredTools(names)
-    if (tools.isEmpty()) return
-    session.addTools(tools)
-    val payload = buildJsonObject {
-        put(
-            "loaded",
-            JsonArray(names.map { JsonPrimitive(it) }),
-        )
-    }
-    session.sessionManager.appendCustomEntry(MCP_LOADED_TOOLS_ENTRY, payload)
-}
-
-private suspend fun restoreLoadedMcpTools(session: AgentSession, manager: McpManager) {
-    val entry = session.sessionManager.getEntries()
-        .filterIsInstance<CustomEntry>()
-        .lastOrNull { it.customType == MCP_LOADED_TOOLS_ENTRY }
-        ?: return
-    val data = entry.data as? JsonObject ?: return
-    val names = (data["loaded"] as? JsonArray)
-        ?.mapNotNull { element -> runCatching { element.jsonPrimitive.content }.getOrNull() }
-        .orEmpty()
-    if (names.isEmpty()) return
-    val tools = manager.loadDeferredTools(names)
-    if (tools.isNotEmpty()) session.addTools(tools)
 }
 
 class AgentSessionRuntime private constructor(
