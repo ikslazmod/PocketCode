@@ -72,6 +72,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
     val githubToken by viewModel.githubToken.collectAsStateWithLifecycle()
     val bashEnabled by viewModel.bashEnabled.collectAsStateWithLifecycle()
     val toolResultsInContext by viewModel.toolResultsInContext.collectAsStateWithLifecycle()
+    val toolResultsCollapsed by viewModel.toolResultsCollapsed.collectAsStateWithLifecycle()
+    val autoCompactThreshold by viewModel.autoCompactThreshold.collectAsStateWithLifecycle()
 
     var providerExpanded by remember { mutableStateOf(false) }
     var themeExpanded by remember { mutableStateOf(false) }
@@ -229,6 +231,56 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
                     Switch(
                         checked = toolResultsInContext,
                         onCheckedChange = { viewModel.setToolResultsInContext(it) }
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.tool_results_collapsed_title), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.tool_results_collapsed_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = toolResultsCollapsed,
+                        onCheckedChange = { viewModel.setToolResultsCollapsed(it) }
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.auto_compact_threshold_title), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.auto_compact_threshold_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedTextField(
+                        value = autoCompactThreshold.toString(),
+                        onValueChange = { s ->
+                            val i = s.toIntOrNull() ?: 0
+                            viewModel.setAutoCompactThreshold(i)
+                        },
+                        modifier = Modifier
+                            .widthIn(max = 120.dp)
+                            .padding(top = 4.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.auto_compact_threshold_label)) }
                     )
                 }
             }

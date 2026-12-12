@@ -32,6 +32,15 @@ interface SettingsRepository {
     fun observeToolResultsInContext(): Flow<Boolean>
     suspend fun setToolResultsInContext(enabled: Boolean)
 
+    /** Czy wyniki narzędzi w czacie są domyślnie zwinięte (expandable). */
+    fun observeToolResultsCollapsed(): Flow<Boolean>
+    suspend fun setToolResultsCollapsed(collapsed: Boolean)
+
+    /** Procent zapełnienia kontekstu przy którym następuje automatyczne kompaktowanie (0-100).
+     * 0 = wyłączone auto-kompaktowanie. */
+    fun observeAutoCompactThreshold(): Flow<Int>
+    suspend fun setAutoCompactThreshold(percent: Int)
+
     /** Imię wyświetlane na ekranie startowym (R1.9). Domyślnie "Michał". */
     fun observeHomeDisplayName(): Flow<String>
     suspend fun setHomeDisplayName(name: String)

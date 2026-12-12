@@ -140,4 +140,9 @@
     <!-- Wyniki narzędzi w kontekście LLM -->
     <string name="tool_results_context_title">Uwzględniaj wyniki narzędzi w kontekście LLM</string>
     <string name="tool_results_context_desc">Włączone = wyniki narzędzi (read_file, list_dir, grep) są ponownie wysyłane do LLM przy każdej turze. Wyłączone = oszczędność tokenów, ale LLM nie widzi poprzednich wyników narzędzi.</string>
+    <string name="tool_results_collapsed_title">Zwijaj wyniki narzędzi w czacie</string>
+    <string name="tool_results_collapsed_desc">Włączone = wyniki narzędzi (np. read_file, list_dir) są domyślnie zwinięte; rozwiń je ręcznie, by zobaczyć treść.</string>
+    <string name="auto_compact_threshold_title">Auto-kompaktowanie sesji</string>
+    <string name="auto_compact_threshold_desc">Procent zapełnienia kontekstu przy którym następuje automatyczne skrócenie starszych wiadomości. 0 = wyłączone.</string>
+    <string name="auto_compact_threshold_label">Próg (%)</string>
 </resources>

@@ -43,6 +43,12 @@ class SettingsViewModel @Inject constructor(
     private val _toolResultsInContext = MutableStateFlow(false)
     val toolResultsInContext: StateFlow<Boolean> = _toolResultsInContext.asStateFlow()
 
+    private val _toolResultsCollapsed = MutableStateFlow(true)
+    val toolResultsCollapsed: StateFlow<Boolean> = _toolResultsCollapsed.asStateFlow()
+
+    private val _autoCompactThreshold = MutableStateFlow(0)
+    val autoCompactThreshold: StateFlow<Int> = _autoCompactThreshold.asStateFlow()
+
     private val _homeDisplayName = MutableStateFlow("Michał")
     val homeDisplayName: StateFlow<String> = _homeDisplayName.asStateFlow()
 
@@ -61,6 +67,8 @@ class SettingsViewModel @Inject constructor(
             settings.observeDynamicColor().collect { _dynamicColor.value = it }
             settings.observeBashEnabled().collect { _bashEnabled.value = it }
             settings.observeToolResultsInContext().collect { _toolResultsInContext.value = it }
+            settings.observeToolResultsCollapsed().collect { _toolResultsCollapsed.value = it }
+            settings.observeAutoCompactThreshold().collect { _autoCompactThreshold.value = it }
         }
     }
 
@@ -113,6 +121,16 @@ class SettingsViewModel @Inject constructor(
     fun setToolResultsInContext(enabled: Boolean) {
         _toolResultsInContext.value = enabled
         viewModelScope.launch { settings.setToolResultsInContext(enabled) }
+    }
+
+    fun setToolResultsCollapsed(collapsed: Boolean) {
+        _toolResultsCollapsed.value = collapsed
+        viewModelScope.launch { settings.setToolResultsCollapsed(collapsed) }
+    }
+
+    fun setAutoCompactThreshold(percent: Int) {
+        _autoCompactThreshold.value = percent
+        viewModelScope.launch { settings.setAutoCompactThreshold(percent) }
     }
 
     fun setHomeDisplayName(name: String) {

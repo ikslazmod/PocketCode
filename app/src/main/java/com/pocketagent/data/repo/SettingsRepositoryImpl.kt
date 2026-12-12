@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import android.content.Context
@@ -34,6 +35,8 @@ class SettingsRepositoryImpl @Inject constructor(
     private val KEY_BASH_ENABLED = booleanPreferencesKey("bash_enabled")
     private val KEY_HOME_DISPLAY_NAME = stringPreferencesKey("home_display_name")
     private val KEY_TOOL_RESULTS_IN_CONTEXT = booleanPreferencesKey("tool_results_in_context")
+    private val KEY_TOOL_RESULTS_COLLAPSED = booleanPreferencesKey("tool_results_collapsed")
+    private val KEY_AUTO_COMPACT_THRESHOLD = longPreferencesKey("auto_compact_threshold")
     private fun keyBaseUrl(p: String) = stringPreferencesKey("base_url_$p")
     private fun keyModel(p: String) = stringPreferencesKey("model_$p")
 
@@ -114,5 +117,19 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setToolResultsInContext(enabled: Boolean) {
         dataStore.edit { it[KEY_TOOL_RESULTS_IN_CONTEXT] = enabled }
+    }
+
+    override fun observeToolResultsCollapsed(): Flow<Boolean> =
+        dataStore.data.map { it[KEY_TOOL_RESULTS_COLLAPSED] ?: true }
+
+    override suspend fun setToolResultsCollapsed(collapsed: Boolean) {
+        dataStore.edit { it[KEY_TOOL_RESULTS_COLLAPSED] = collapsed }
+    }
+
+    override fun observeAutoCompactThreshold(): Flow<Int> =
+        dataStore.data.map { it[KEY_AUTO_COMPACT_THRESHOLD]?.toInt() ?: 0 }
+
+    override suspend fun setAutoCompactThreshold(percent: Int) {
+        dataStore.edit { it[KEY_AUTO_COMPACT_THRESHOLD] = percent.coerceIn(0, 100).toLong() }
     }
 }
