@@ -71,6 +71,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
     val dynamicColor by viewModel.dynamicColor.collectAsStateWithLifecycle()
     val githubToken by viewModel.githubToken.collectAsStateWithLifecycle()
     val bashEnabled by viewModel.bashEnabled.collectAsStateWithLifecycle()
+    val toolResultsInContext by viewModel.toolResultsInContext.collectAsStateWithLifecycle()
 
     var providerExpanded by remember { mutableStateOf(false) }
     var themeExpanded by remember { mutableStateOf(false) }
@@ -209,6 +210,26 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
                         )
                     }
                     Switch(checked = bashEnabled, onCheckedChange = { viewModel.setBashEnabled(it) })
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.tool_results_context_title), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.tool_results_context_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = toolResultsInContext,
+                        onCheckedChange = { viewModel.setToolResultsInContext(it) }
+                    )
                 }
             }
 

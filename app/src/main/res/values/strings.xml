@@ -136,4 +136,8 @@
     <string name="cd_share">Udostępnij</string>
     <string name="cd_resend">Ponów</string>
     <string name="share">Udostępnij</string>
+
+    <!-- Wyniki narzędzi w kontekście LLM -->
+    <string name="tool_results_context_title">Uwzględniaj wyniki narzędzi w kontekście LLM</string>
+    <string name="tool_results_context_desc">Włączone = wyniki narzędzi (read_file, list_dir, grep) są ponownie wysyłane do LLM przy każdej turze. Wyłączone = oszczędność tokenów, ale LLM nie widzi poprzednich wyników narzędzi.</string>
 </resources>

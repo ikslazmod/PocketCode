@@ -27,6 +27,11 @@ interface SettingsRepository {
     fun observeBashEnabled(): Flow<Boolean>
     suspend fun setBashEnabled(enabled: Boolean)
 
+    /** Czy uwzględniać wyniki narzędzi w kontekście LLM przy kolejnych turach.
+     * Wyłączone = wyniki narzędzi nie są ponownie wysyłane do LLM (oszczędność tokenów). */
+    fun observeToolResultsInContext(): Flow<Boolean>
+    suspend fun setToolResultsInContext(enabled: Boolean)
+
     /** Imię wyświetlane na ekranie startowym (R1.9). Domyślnie "Michał". */
     fun observeHomeDisplayName(): Flow<String>
     suspend fun setHomeDisplayName(name: String)

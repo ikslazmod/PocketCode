@@ -40,6 +40,9 @@ class SettingsViewModel @Inject constructor(
     private val _bashEnabled = MutableStateFlow(false)
     val bashEnabled: StateFlow<Boolean> = _bashEnabled.asStateFlow()
 
+    private val _toolResultsInContext = MutableStateFlow(false)
+    val toolResultsInContext: StateFlow<Boolean> = _toolResultsInContext.asStateFlow()
+
     private val _homeDisplayName = MutableStateFlow("Michał")
     val homeDisplayName: StateFlow<String> = _homeDisplayName.asStateFlow()
 
@@ -57,6 +60,7 @@ class SettingsViewModel @Inject constructor(
             settings.observeThemeMode().collect { _themeMode.value = it }
             settings.observeDynamicColor().collect { _dynamicColor.value = it }
             settings.observeBashEnabled().collect { _bashEnabled.value = it }
+            settings.observeToolResultsInContext().collect { _toolResultsInContext.value = it }
         }
     }
 
@@ -104,6 +108,11 @@ class SettingsViewModel @Inject constructor(
     fun setBashEnabled(enabled: Boolean) {
         _bashEnabled.value = enabled
         viewModelScope.launch { settings.setBashEnabled(enabled) }
+    }
+
+    fun setToolResultsInContext(enabled: Boolean) {
+        _toolResultsInContext.value = enabled
+        viewModelScope.launch { settings.setToolResultsInContext(enabled) }
     }
 
     fun setHomeDisplayName(name: String) {

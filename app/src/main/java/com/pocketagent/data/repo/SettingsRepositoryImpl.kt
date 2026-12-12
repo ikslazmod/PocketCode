@@ -33,6 +33,7 @@ class SettingsRepositoryImpl @Inject constructor(
     private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     private val KEY_BASH_ENABLED = booleanPreferencesKey("bash_enabled")
     private val KEY_HOME_DISPLAY_NAME = stringPreferencesKey("home_display_name")
+    private val KEY_TOOL_RESULTS_IN_CONTEXT = booleanPreferencesKey("tool_results_in_context")
     private fun keyBaseUrl(p: String) = stringPreferencesKey("base_url_$p")
     private fun keyModel(p: String) = stringPreferencesKey("model_$p")
 
@@ -106,5 +107,12 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setHomeDisplayName(name: String) {
         dataStore.edit { it[KEY_HOME_DISPLAY_NAME] = name.trim() }
+    }
+
+    override fun observeToolResultsInContext(): Flow<Boolean> =
+        dataStore.data.map { it[KEY_TOOL_RESULTS_IN_CONTEXT] ?: false }
+
+    override suspend fun setToolResultsInContext(enabled: Boolean) {
+        dataStore.edit { it[KEY_TOOL_RESULTS_IN_CONTEXT] = enabled }
     }
 }

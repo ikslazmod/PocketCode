@@ -132,7 +132,12 @@ class AgentLoop @Inject constructor(
             val bashEnabled = settingsRepository.observeBashEnabled().first()
 
             // Historia PRZED zapisem nowego promptu: pętla SDK dopisze go sama przez prompt().
-            val history = chatRepository.getMessages(sessionId).toSdkMessages(model)
+            // Wyniki narzędzi (role=TOOL) są pomijane z kontekstu jeśli użytkownik wyłączył
+            // "Uwzględniaj wyniki narzędzi w kontekście LLM" w Ustawieniach — oszczędza to tokeny.
+            val includeToolResults = settingsRepository.observeToolResultsInContext().first()
+            val history = chatRepository.getMessages(sessionId)
+                .filter { includeToolResults || it.role != MessageRole.TOOL }
+                .toSdkMessages(model)
             chatRepository.saveMessage(sessionId, MessageRole.USER, prompt)
 
             var runError: String? = null
