@@ -115,6 +115,7 @@ fun PocketAgentNavHost() {
                 }
                 ProjectsScreen(
                     viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
                     onProjectClick = { navController.navigate("project/$it/chat") },
                     onProjectCreated = { projectId ->
                         navController.navigate("project/$projectId/chat") {
