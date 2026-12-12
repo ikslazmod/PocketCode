@@ -1,6 +1,7 @@
 package com.pocketagent.ui.chat
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -250,10 +251,9 @@ fun renderInlineRow(
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Start,
-        verticalAlignment = Alignment.CenterVertically
+        horizontalAlignment = Alignment.Start
     ) {
         for (inline in inlines) {
             renderInline(inline, style)
@@ -265,7 +265,7 @@ fun renderInlineRow(
 private fun renderInline(inline: Inline, style: TextStyle) {
     when (inline) {
         is Inline.Text -> {
-            Text(text = inline.text, style = style)
+            Text(text = inline.text, style = style, modifier = Modifier.fillMaxWidth())
         }
         is Inline.Bold -> {
             renderInlineRow(inline.inlines, style.copy(fontWeight = FontWeight.Bold))
