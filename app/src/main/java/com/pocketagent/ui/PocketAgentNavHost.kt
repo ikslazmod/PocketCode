@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,11 @@ import com.pocketagent.ui.projects.ProjectsViewModel
 import com.pocketagent.ui.settings.SettingsScreen
 import com.pocketagent.ui.settings.SettingsViewModel
 import com.pocketagent.ui.terminal.TerminalScreen
+import com.pocketagent.domain.repo.ChatRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 @Composable
 fun PocketAgentNavHost() {
@@ -66,12 +72,9 @@ fun PocketAgentNavHost() {
     val isConnected by connectivity.isConnected.collectAsStateWithLifecycle()
     val showOfflineBanner = !isConnected
 
-    fun openProjectChat(projectId: String, prompt: String?) {
-        val route = if (prompt.isNullOrBlank()) {
-            "project/$projectId/chat"
-        } else {
-            "project/$projectId/chat?prompt=${Uri.encode(prompt)}"
-        }
+    fun openProjectChat(projectId: String, sessionId: String, prompt: String?) {
+        val route = "project/$projectId/chat?sessionId=$sessionId" +
+            (if (prompt.isNullOrBlank()) "" else "&prompt=${Uri.encode(prompt)}")
         navController.navigate(route) { launchSingleTop = true }
     }
 
@@ -94,40 +97,65 @@ fun PocketAgentNavHost() {
 
         NavHost(navController = navController, startDestination = "home") {
             composable("home") {
+                val viewModel: ProjectsViewModel = hiltViewModel()
+                val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
                 HomeScreen(
-                    viewModel = hiltViewModel(),
+                    viewModel = viewModel,
                     settingsViewModel = hiltViewModel(),
                     onOpenProjects = { navController.navigate("projects") },
                     onOpenSettings = { navController.navigate("settings") },
-                    onOpenProject = { projectId, prompt -> openProjectChat(projectId, prompt) }
+                    onOpenProject = { projectId, prompt ->
+                        scope.launch {
+                            val sid = viewModel.getOrCreateSessionForProject(projectId)
+                            openProjectChat(projectId, sid, prompt)
+                        }
+                    }
                 )
             }
 
             composable("projects") {
                 val viewModel: ProjectsViewModel = hiltViewModel()
+                val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
                 LaunchedEffect(Unit) {
                     viewModel.events.collect { event ->
                         when (event) {
                             is ProjectsEvent.OpenProject ->
-                                navController.navigate("project/${event.projectId}/chat")
+                                scope.launch {
+                                    val sid = viewModel.getOrCreateSessionForProject(event.projectId)
+                                    navController.navigate(
+                                        "project/${event.projectId}/chat?sessionId=$sid"
+                                    )
+                                }
                         }
                     }
                 }
                 ProjectsScreen(
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() },
-                    onProjectClick = { navController.navigate("project/$it/chat") },
+                    onProjectClick = { projectId ->
+                        scope.launch {
+                            val sid = viewModel.getOrCreateSessionForProject(projectId)
+                            navController.navigate("project/$projectId/chat?sessionId=$sid")
+                        }
+                    },
                     onProjectCreated = { projectId ->
-                        navController.navigate("project/$projectId/chat") {
-                            popUpTo("projects")
+                        scope.launch {
+                            val sid = viewModel.getOrCreateSessionForProject(projectId)
+                            navController.navigate("project/$projectId/chat?sessionId=$sid") {
+                                popUpTo("projects")
+                            }
                         }
                     }
                 )
             }
 
             composable(
-                route = "project/{projectId}/chat?prompt={prompt}",
+                route = "project/{projectId}/chat?sessionId={sessionId}&prompt={prompt}",
                 arguments = listOf(
+                    navArgument("sessionId") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
                     navArgument("prompt") {
                         type = NavType.StringType
                         defaultValue = ""
@@ -135,7 +163,11 @@ fun PocketAgentNavHost() {
                 )
             ) { backStackEntry ->
                 ProjectTabs(navController, backStackEntry) {
-                    ChatScreen(viewModel = hiltViewModel(), modifier = Modifier)
+                    ChatScreen(
+                        viewModel = hiltViewModel(),
+                        onModelClick = { navController.navigate("settings") },
+                        modifier = Modifier
+                    )
                 }
             }
             composable("project/{projectId}/files") { backStackEntry ->

@@ -10,8 +10,8 @@ interface AgentRunner {
     /** Strumień eventów pętli agenta dla UI. */
     val events: SharedFlow<AgentEvent>
 
-    /** Startuje pętlę agenta w tle; do UI służą [AgentEvent] emitowane przez implementację. */
-    fun runAsync(prompt: String, projectId: String)
+    /** Startuje pętlę agenta w tle dla podanej sesji; do UI służą [AgentEvent] emitowane przez implementację. */
+    fun runAsync(prompt: String, projectId: String, sessionId: String)
 
     /** Anuluje bieżące generowanie (F-08). */
     suspend fun stop()

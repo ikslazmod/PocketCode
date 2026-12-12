@@ -35,7 +35,10 @@ class ChatViewModel @Inject constructor(
 
     /** Prompt startowy z ekranu głównego (pole nowego czatu), do wysłania raz. */
     private var pendingInitialPrompt: String? = savedStateHandle["prompt"]
-    private val sessionId: String get() = chatRepository.sessionIdFor(projectId)
+
+    /** Ostatni prompt użytkownika — do ponownego wysłania (ponów zapytanie). */
+    private var lastUserPrompt: String = ""
+    private var sessionId: String = (savedStateHandle["sessionId"] as? String)?.takeIf { it.isNotEmpty() } ?: ""
 
     private val _messages = MutableStateFlow<List<UiMessage>>(emptyList())
     val messages: StateFlow<List<UiMessage>> = _messages.asStateFlow()
@@ -51,8 +54,13 @@ class ChatViewModel @Inject constructor(
     val error: StateFlow<String?> = _error.asStateFlow()
 
     init {
-        // Historia sesji z Room (F-24: wznawianie po restarcie aplikacji)
         viewModelScope.launch {
+            // Jeśli trasa nie podała sesji, utwórz nową dla tego projektu.
+            if (sessionId.isEmpty()) {
+                sessionId = chatRepository.createSession(projectId, "Sesja")
+                savedStateHandle["sessionId"] = sessionId
+            }
+            // Historia sesji z Room (F-24: wznawianie po restarcie aplikacji)
             chatRepository.observeMessages(sessionId).collect { list ->
                 _messages.value = list.map { it.toUi() }
             }
@@ -97,8 +105,16 @@ class ChatViewModel @Inject constructor(
     }
 
     fun send(text: String) {
-        if (text.isBlank() || _isRunning.value) return
-        agentRunner.runAsync(prompt = text, projectId = projectId)
+        if (text.isBlank() || _isRunning.value || sessionId.isEmpty()) return
+        lastUserPrompt = text
+        agentRunner.runAsync(prompt = text, projectId = projectId, sessionId = sessionId)
+    }
+
+    /** Ponownie wysyła ostatni prompt użytkownika (ponów zapytanie). */
+    fun resendLastUserPrompt() {
+        if (lastUserPrompt.isNotBlank() && !_isRunning.value && sessionId.isNotEmpty()) {
+            agentRunner.runAsync(prompt = lastUserPrompt, projectId = projectId, sessionId = sessionId)
+        }
     }
 
     /**

@@ -80,10 +80,10 @@ class AgentLoop @Inject constructor(
 
     private var currentJob: Job? = null
 
-    /** Startuje pętlę w tle; do UI służą [events]. */
-    override fun runAsync(prompt: String, projectId: String) {
+    /** Startuje pętlę w tle dla podanej sesji; do UI służą [events]. */
+    override fun runAsync(prompt: String, projectId: String, sessionId: String) {
         currentJob?.cancel()
-        currentJob = appScope.launch { run(prompt, projectId) }
+        currentJob = appScope.launch { run(prompt, projectId, sessionId) }
     }
 
     /** Anuluje bieżące generowanie (F-08). */
@@ -92,8 +92,7 @@ class AgentLoop @Inject constructor(
         currentJob = null
     }
 
-    suspend fun run(prompt: String, projectId: String) {
-        val sessionId = chatRepository.getOrCreateSessionId(projectId)
+    suspend fun run(prompt: String, projectId: String, sessionId: String) {
         _events.emit(AgentEvent.Started(sessionId))
         try {
             val project = projectRepository.getProject(projectId)

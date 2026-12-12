@@ -385,3 +385,20 @@ To był błąd deklaracji zależności, a nie problem ze środowiskiem Gradle (j
 
 ### Co zostało do zrobienia (dalej z sekcji 14/15)
 Hilt registration dla MainActivity, offline detection (F-65), minifikacja/R8 <15 MB (F-61), pozostałe zadania P2 refaktoryzacji (M-024, M-025, M-028, M-029).
+
+---
+
+## 19. Naprawa nawigacji — ekran Projekty (sesja 2026-12-12)
+
+### Problem
+Na ekranie `Projects` (`ui/projects/ProjectsScreen.kt`) `TopAppBar` nie miał `navigationIcon`, więc nie było przycisku wyjścia — dało się opuścić ekran wyłącznie gestem systemowym (Android Back). Podobny brak nie występuje na innych ekranach: `SettingsScreen` ma już `ArrowBack`, `ProjectTabs` (czat/pliki/terminal w projekcie) ma `ArrowBack` do home, `FileEditorPane` ma własny `onBack` („Wróć do plików”), `NewProjectSheet` to sheet zamykany gestem/backiem.
+
+### Zmiany (commit 5b7ec91, wypchnięte na vibe/adopt-superpi-1e3615)
+- `ui/projects/ProjectsScreen.kt` — `TopAppBar` dostaje `navigationIcon` ze strzałką `Wróć` (`ArrowBack`, `content-desc = R.string.cd_back`) wywołującą nowy parametr `onBack: () -> Unit`.
+- `ui/PocketAgentNavHost.kt` — przekazuje `onBack = { navController.popBackStack() }` do `ProjectsScreen` (powrót do `home`, które jest na dole stosu).
+
+Wzór spójny z `SettingsScreen` i `ProjectTabs` (ten sam `ArrowBack` + `cd_back`).
+
+### Weryfikacja
+- `./gradlew :app:assembleDebug` → **BUILD SUCCESSFUL**.
+- APK na urządzeniu `57241JEBF00680`; uiautomator potwierdza węzeł `content-desc="Wróć"` (bounds `[18,178][107,267]`) w lewym górnym rogu ekranu Projekty.

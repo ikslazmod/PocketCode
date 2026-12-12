@@ -43,6 +43,12 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE projectId = :projectId ORDER BY createdAt DESC")
     fun observeByProject(projectId: String): Flow<List<SessionEntity>>
 
+    @Query("SELECT * FROM sessions WHERE projectId = :projectId ORDER BY createdAt DESC")
+    suspend fun getByProject(projectId: String): List<SessionEntity>
+
+    @Query("SELECT * FROM sessions WHERE id = :id")
+    suspend fun getById(id: String): SessionEntity?
+
     @Query("SELECT * FROM sessions WHERE projectId = :projectId ORDER BY createdAt DESC LIMIT 1")
     suspend fun getLatestByProject(projectId: String): SessionEntity?
 

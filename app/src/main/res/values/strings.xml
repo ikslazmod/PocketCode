@@ -130,4 +130,10 @@
     <string name="terminal_input_hint">polecenie</string>
     <string name="cd_send_command">Wyślij polecenie</string>
     <string name="offline_banner">Tryb offline, edycja i terminal działają lokalnie</string>
+
+    <!-- Czyt -->
+    <string name="cd_copy">Kopiuj</string>
+    <string name="cd_share">Udostępnij</string>
+    <string name="cd_resend">Ponów zapytanie</string>
+    <string name="share">Udostępnij</string>
 </resources>
