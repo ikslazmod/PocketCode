@@ -15,8 +15,8 @@ import androidx.compose.ui.text.font.FontWeight
 /**
  * Prosty parser Markdowna do wiadomości agenta.
  * Dzieli treść na bloki (akapit, nagłówek, list point, blok kodu, pozioma linia, pusta linia)
- * a każdy blok (poza kodem i linią) dalej na sekwencję inline'ów (tekst, pogrubienie, kursywa,
- * kod inline, link). Renderowanie leży po stronie composable'ów poniżej.
+ * a każdy blok (poza kodem i linią) dalej na sekwencję inline'ów (tekst, pogrubienie, kod inline,
+ * link). Renderowanie leży po stronie composable'ów poniżej.
  */
 
 sealed interface MarkdownSegment {
@@ -32,15 +32,15 @@ sealed interface Inline {
     data class Text(val text: String) : Inline
     data class Bold(val inlines: List<Inline>) : Inline
     data class Code(val text: String) : Inline
-    data class Link(val inlines: List<Inline>, val url: String) : Inline
+    data class Link(val text: String, val url: String) : Inline
 }
 
-/** Zwraca zwykły tekst bez znaczników (dla linków i content description). */
+/** Zwraca zwykły tekst bez znaczników (dla linków). */
 fun Inline.toPlainText(): String = when (this) {
     is Inline.Text -> text
     is Inline.Bold -> inlines.joinToString("") { it.toPlainText() }
     is Inline.Code -> text
-    is Inline.Link -> inlines.joinToString("") { it.toPlainText() }
+    is Inline.Link -> text
 }
 
 /** Parsuje całą treść Markdowna na listę segmentów bloków. */
@@ -122,82 +122,60 @@ fun parseMarkdown(content: String): List<MarkdownSegment> {
     return segments
 }
 
-/** Parsuje jedną linię tekstu na sekwencję inline'ów (**, *, `kod`, [link](url)). */
+/**
+ * Parsuje jedną linię tekstu na sekwencję inline'ów.
+ *
+ * Podejście: najpierw dzielimy po `` ` `` (kod inline), potem wewnątrz każdego segmentu nie-kodowego
+ * dzielimy po `**` (pogrubienie). Co drugi fragment po podziale jest traktowany jako pogrubienie/kod.
+ */
 private fun parseInline(text: String): List<Inline> {
+    // Kursywa całego akapitu: *tekst* -> tekst (FontStyle.Italic nie jest dostępny w tej wersji Compose,
+    // więc po prostu usuwamy otaczające gwiazdki, żeby nie były widoczne jako literał).
+    var workingText = text
+    if (workingText.startsWith("*") && workingText.endsWith("*") && !workingText.startsWith("**")) {
+        workingText = workingText.substring(1, workingText.length - 1)
+    }
+
+    // Najpierw obsłuż linki [text](url) — jeśli są, parsujemy je osobno
+    val linkRegex = Regex("\\[([^\\]]*)\\]\\(([^\\)]*)\\)")
+    val parts = mutableListOf<String>()
+    var lastEnd = 0
+    val matches = linkRegex.findAll(workingText)
+    for (m in matches) {
+        if (m.range.start > lastEnd) parts += workingText.substring(lastEnd, m.range.start)
+        parts += "__LINK_${parts.size}__"
+        lastEnd = m.range.endInclusive + 1
+    }
+    if (lastEnd < workingText.length) parts += workingText.substring(lastEnd)
+
     val result = mutableListOf<Inline>()
-    var pos = 0
-    while (pos < text.length) {
-        // Najpierw link [text](url)
-        val linkStart = indexOfUnescaped(text, '[', pos)
-        if (linkStart != -1) {
-            val linkEnd = indexOfUnescaped(text, ']', linkStart + 1)
-            if (linkEnd != -1 && linkEnd + 1 < text.length && text[linkEnd + 1] == '(') {
-                val urlStart = linkEnd + 2
-                val urlEnd = indexOfUnescaped(text, ')', urlStart)
-                if (urlEnd != -1) {
-                    if (linkStart > pos) result += Inline.Text(text.substring(pos, linkStart))
-                    val linkText = text.substring(linkStart + 1, linkEnd)
-                    val url = text.substring(urlStart, urlEnd)
-                    result += Inline.Link(parseInline(linkText), url)
-                    pos = urlEnd + 1
-                    continue
+    var linkIndex = 0
+    for (part in parts) {
+        if (part.startsWith("__LINK_") && part.endsWith("__")) {
+            result += Inline.Text(part)
+            continue
+        }
+
+        val codeParts = part.split("`")
+        for (ci in codeParts.indices) {
+            val segment = codeParts[ci]
+            if (ci % 2 == 1) {
+                if (segment.isNotBlank()) result += Inline.Code(segment)
+            } else {
+                val boldParts = segment.split("**")
+                for (bi in boldParts.indices) {
+                    val boldSegment = boldParts[bi]
+                    if (boldSegment.isBlank()) continue
+                    if (bi % 2 == 1) {
+                        result += Inline.Bold(listOf(Inline.Text(boldSegment)))
+                    } else {
+                        result += Inline.Text(boldSegment)
+                    }
                 }
             }
         }
-
-        // Kod inline `...`
-        val codeStart = indexOfUnescaped(text, '`', pos)
-        if (codeStart != -1) {
-            val codeEnd = indexOfUnescaped(text, '`', codeStart + 1)
-            if (codeEnd != -1) {
-                if (codeStart > pos) result += Inline.Text(text.substring(pos, codeStart))
-                result += Inline.Code(text.substring(codeStart + 1, codeEnd))
-                pos = codeEnd + 1
-                continue
-            }
-        }
-
-        // Pogrubienie **...** (sprawdź przed kursywą)
-        val boldStart = indexOfSequenceUnescaped(text, "**", pos)
-        if (boldStart != -1) {
-            val boldEnd = indexOfSequenceUnescaped(text, "**", boldStart + 2)
-            if (boldEnd != -1) {
-                if (boldStart > pos) result += Inline.Text(text.substring(pos, boldStart))
-                result += Inline.Bold(parseInline(text.substring(boldStart + 2, boldEnd)))
-                pos = boldEnd + 2
-                continue
-            }
-        }
-
-        // Reszta jako zwykły tekst
-        result += Inline.Text(text.substring(pos))
-        break
     }
     return result
-}
-
-/** Pierwszy wystąpień znaku (nie-uciekanego \) od pozycji. */
-private fun indexOfUnescaped(text: String, ch: Char, from: Int): Int {
-    var pos = from
-    while (pos < text.length) {
-        val idx = text.indexOf(ch, pos)
-        if (idx == -1) return -1
-        if (idx == 0 || text[idx - 1] != '\\') return idx
-        pos = idx + 1
-    }
-    return -1
-}
-
-/** Pierwszy wystąpień sekwencji (nie-uciekanego) od pozycji. */
-private fun indexOfSequenceUnescaped(text: String, seq: String, from: Int): Int {
-    var pos = from
-    while (pos < text.length) {
-        val idx = text.indexOf(seq, pos)
-        if (idx == -1) return -1
-        if (idx == 0 || text[idx - 1] != '\\') return idx
-        pos = idx + seq.length
-    }
-    return -1
 }
 
 /** Renderuje sekwencję inline'ów jako wiersz Text'ów z dziedziczeniem stylu. */
@@ -237,7 +215,7 @@ private fun renderInline(inline: Inline, style: TextStyle) {
         }
         is Inline.Link -> {
             Text(
-                text = inline.inlines.joinToString("") { it.toPlainText() },
+                text = inline.text,
                 style = style.copy(color = Color(0xFF0D9373))
             )
         }

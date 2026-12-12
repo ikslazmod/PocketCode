@@ -134,6 +134,6 @@
     <!-- Czyt -->
     <string name="cd_copy">Kopiuj</string>
     <string name="cd_share">Udostępnij</string>
-    <string name="cd_resend">Ponów zapytanie</string>
+    <string name="cd_resend">Ponów</string>
     <string name="share">Udostępnij</string>
 </resources>
