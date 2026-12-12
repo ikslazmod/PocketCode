@@ -49,6 +49,9 @@ class SettingsViewModel @Inject constructor(
     private val _autoCompactThreshold = MutableStateFlow(0)
     val autoCompactThreshold: StateFlow<Int> = _autoCompactThreshold.asStateFlow()
 
+    private val _contextLimitK = MutableStateFlow(0)
+    val contextLimitK: StateFlow<Int> = _contextLimitK.asStateFlow()
+
     private val _homeDisplayName = MutableStateFlow("Michał")
     val homeDisplayName: StateFlow<String> = _homeDisplayName.asStateFlow()
 
@@ -69,6 +72,7 @@ class SettingsViewModel @Inject constructor(
             settings.observeToolResultsInContext().collect { _toolResultsInContext.value = it }
             settings.observeToolResultsCollapsed().collect { _toolResultsCollapsed.value = it }
             settings.observeAutoCompactThreshold().collect { _autoCompactThreshold.value = it }
+            settings.observeContextLimitK().collect { _contextLimitK.value = it }
         }
     }
 
@@ -131,6 +135,11 @@ class SettingsViewModel @Inject constructor(
     fun setAutoCompactThreshold(percent: Int) {
         _autoCompactThreshold.value = percent
         viewModelScope.launch { settings.setAutoCompactThreshold(percent) }
+    }
+
+    fun setContextLimitK(limitK: Int) {
+        _contextLimitK.value = limitK
+        viewModelScope.launch { settings.setContextLimitK(limitK) }
     }
 
     fun setHomeDisplayName(name: String) {

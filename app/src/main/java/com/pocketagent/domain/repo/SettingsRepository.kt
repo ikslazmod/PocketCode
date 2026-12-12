@@ -41,6 +41,11 @@ interface SettingsRepository {
     fun observeAutoCompactThreshold(): Flow<Int>
     suspend fun setAutoCompactThreshold(percent: Int)
 
+    /** Limit kontekstu w tysiącach znaków (przybliżenie tokenów).
+     * 0 = brak limitu (użyj całego dostępnego kontekstu modelu). */
+    fun observeContextLimitK(): Flow<Int>
+    suspend fun setContextLimitK(limitK: Int)
+
     /** Imię wyświetlane na ekranie startowym (R1.9). Domyślnie "Michał". */
     fun observeHomeDisplayName(): Flow<String>
     suspend fun setHomeDisplayName(name: String)

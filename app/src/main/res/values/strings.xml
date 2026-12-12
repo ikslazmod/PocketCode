@@ -150,4 +150,9 @@
     <string name="tool_result">Wynik narzędzia</string>
     <string name="tool_result_expand">Rozwiń</string>
     <string name="tool_result_collapse">Zwiń</string>
+
+    <!-- Limit kontekstu sesji -->
+    <string name="context_limit_title">Limit kontekstu sesji</string>
+    <string name="context_limit_desc">Maksymalny rozmiar kontekstu w tysiącach znaków (przybliżenie tokenów) wysyłanego do LLM. 0 = bez limitu.</string>
+    <string name="context_limit_label">Limit (tyś. znaków)</string>
 </resources>

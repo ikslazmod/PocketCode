@@ -74,6 +74,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
     val toolResultsInContext by viewModel.toolResultsInContext.collectAsStateWithLifecycle()
     val toolResultsCollapsed by viewModel.toolResultsCollapsed.collectAsStateWithLifecycle()
     val autoCompactThreshold by viewModel.autoCompactThreshold.collectAsStateWithLifecycle()
+    val contextLimitK by viewModel.contextLimitK.collectAsStateWithLifecycle()
 
     var providerExpanded by remember { mutableStateOf(false) }
     var themeExpanded by remember { mutableStateOf(false) }
@@ -281,6 +282,36 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         label = { Text(stringResource(R.string.auto_compact_threshold_label)) }
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.context_limit_title), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.context_limit_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedTextField(
+                        value = contextLimitK.toString(),
+                        onValueChange = { s ->
+                            val i = s.toIntOrNull() ?: 0
+                            viewModel.setContextLimitK(i)
+                        },
+                        modifier = Modifier
+                            .widthIn(max = 120.dp)
+                            .padding(top = 4.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.context_limit_label)) }
                     )
                 }
             }

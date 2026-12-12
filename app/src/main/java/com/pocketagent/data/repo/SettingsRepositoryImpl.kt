@@ -37,6 +37,7 @@ class SettingsRepositoryImpl @Inject constructor(
     private val KEY_TOOL_RESULTS_IN_CONTEXT = booleanPreferencesKey("tool_results_in_context")
     private val KEY_TOOL_RESULTS_COLLAPSED = booleanPreferencesKey("tool_results_collapsed")
     private val KEY_AUTO_COMPACT_THRESHOLD = longPreferencesKey("auto_compact_threshold")
+    private val KEY_CONTEXT_LIMIT_K = longPreferencesKey("context_limit_k")
     private fun keyBaseUrl(p: String) = stringPreferencesKey("base_url_$p")
     private fun keyModel(p: String) = stringPreferencesKey("model_$p")
 
@@ -131,5 +132,12 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setAutoCompactThreshold(percent: Int) {
         dataStore.edit { it[KEY_AUTO_COMPACT_THRESHOLD] = percent.coerceIn(0, 100).toLong() }
+    }
+
+    override fun observeContextLimitK(): Flow<Int> =
+        dataStore.data.map { it[KEY_CONTEXT_LIMIT_K]?.toInt() ?: 0 }
+
+    override suspend fun setContextLimitK(limitK: Int) {
+        dataStore.edit { it[KEY_CONTEXT_LIMIT_K] = limitK.coerceAtLeast(0).toLong() }
     }
 }
