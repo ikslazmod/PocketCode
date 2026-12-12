@@ -9,6 +9,7 @@ import com.pocketagent.domain.repo.GitRepository
 import com.pocketagent.domain.repo.ProjectRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.pocketagent.common.SandboxPath
 import java.io.File
 import javax.inject.Inject
 
@@ -60,14 +61,7 @@ class GitRepositoryImpl @Inject constructor(
         }
 
     /** Plik projektu z kontrolą sandboxu: canonical path musi zostać pod rootem projektu. */
-    private fun projectFile(dir: File, path: String): File {
-        val base = dir.canonicalFile
-        val target = File(base, path).canonicalFile
-        if (target != base && !target.path.startsWith(base.path + File.separator)) {
-            throw IllegalArgumentException("Ścieżka poza projektem: $path")
-        }
-        return target
-    }
+    private fun projectFile(dir: File, path: String): File = SandboxPath.resolve(dir, path)
 
     override suspend fun pull(projectId: String, token: String?): PullOutcome =
         withContext(Dispatchers.IO) {
@@ -85,7 +79,7 @@ class GitRepositoryImpl @Inject constructor(
             val children = dir.listFiles()?.sortedBy { it.name.lowercase() } ?: return
             for (child in children) {
                 if (out.size >= MAX_FILE_ENTRIES) return
-                if (child.name in IGNORED_DIRS) continue
+                if (child.name in SandboxPath.IGNORED_DIRS) continue
                 val canonical = child.canonicalFile
                 if (canonical != base && !canonical.path.startsWith(base.path + File.separator)) continue
                 val relative = canonical.toRelativeString(base).replace(File.separatorChar, '/')
@@ -127,9 +121,8 @@ class GitRepositoryImpl @Inject constructor(
         token: String?,
         githubFullName: String?
     ): String = withContext(Dispatchers.IO) {
-        val project = projectRepository.createProject(name)
+        val project = projectRepository.createProjectWithDir(name)
         val dest = File(project.localPath)
-        dest.deleteRecursively()
         try {
             gitClient.clone(url, dest, token)
         } catch (e: Exception) {
@@ -156,7 +149,6 @@ class GitRepositoryImpl @Inject constructor(
     }
 
     private companion object {
-        val IGNORED_DIRS = setOf(".git", "build", ".gradle", ".cxx")
         const val MAX_FILE_ENTRIES = 2000
         const val MAX_EDITOR_BYTES = 1024L * 1024L
     }

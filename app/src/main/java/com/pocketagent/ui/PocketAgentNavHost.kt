@@ -216,7 +216,7 @@ private fun ProjectTabs(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 tabs.forEach { tab ->
-                    val selected = currentRoute?.startsWith("project/{projectId}/${tab.route.substringAfterLast("/")}") == true
+                    val selected = currentRoute == "project/$projectId/${tab.route.substringAfterLast("/")}"
                     ProjectTabPill(
                         label = tabLabel(tab.labelKey),
                         icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
@@ -274,10 +274,7 @@ private fun ProjectTabPill(
 }
 
 private fun selectTab(navController: NavController, projectId: String, route: String) {
-    navController.navigate(route) {
-        popUpTo("project/{projectId}/chat?prompt={prompt}") { inclusive = false }
-        launchSingleTop = true
-    }
+    navController.navigate(route) { launchSingleTop = true }
 }
 
 @Composable

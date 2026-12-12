@@ -18,11 +18,14 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.pocketagent.common.SandboxPath
+import com.pocketagent.domain.repo.AgentToolsPort
+import com.pocketagent.domain.repo.ToolResult
 
 private fun JsonObjectBuilder.put(key: String, value: String) = put(key, JsonPrimitive(value))
 
-private val IGNORED_GLOB_DIRS = setOf(".git", "build", ".gradle", ".cxx")
 private const val MAX_GLOB_SCAN_FILES = 10_000
+private const val MAX_GLOB_DEPTH = 20
 
 /**
  * Wbudowane narzędzia agenta (F-06: read_file, write_file, edit_file, list_dir, grep, glob).
@@ -30,11 +33,11 @@ private const val MAX_GLOB_SCAN_FILES = 10_000
  * wyjście poza root przez ".." lub ścieżkę absolutną jest odrzucane.
  */
 @Singleton
-class AgentTools @Inject constructor(private val json: Json) {
+class AgentTools @Inject constructor(private val json: Json) : AgentToolsPort {
 
-    data class ToolResult(val text: String, val isError: Boolean = false)
+    private val toolCallParser = JsonToolCallParser(json)
 
-    fun definitions(): List<Tool> = listOf(
+    override fun definitions(): List<Tool> = listOf(
         Tool(
             name = "read_file",
             description = "Czyta plik tekstowy z projektu. Opcjonalnie fragment (offset/limit w liniach, 1-based).",
@@ -118,7 +121,7 @@ class AgentTools @Inject constructor(private val json: Json) {
      * SDK `bash` doklejamy tylko przy włączonym opt-inie ([bashEnabled]), z androidowym
      * [AndroidShellExecutor] (osobny proces `sh -c`, cwd = root projektu, limit czasu).
      */
-    fun agentTools(projectRoot: File, bashEnabled: Boolean): List<AgentTool> {
+    override fun agentTools(projectRoot: File, bashEnabled: Boolean): List<AgentTool> {
         val base = definitions().map { def ->
             AgentTool(
                 name = def.name,
@@ -136,7 +139,7 @@ class AgentTools @Inject constructor(private val json: Json) {
         return base + bash
     }
 
-    suspend fun execute(name: String, argsJson: String, projectRoot: File): ToolResult {
+    override suspend fun execute(name: String, argsJson: String, projectRoot: File): ToolResult {
         val args = try {
             json.parseToJsonElement(argsJson).jsonObject
         } catch (e: Exception) {
@@ -161,20 +164,12 @@ class AgentTools @Inject constructor(private val json: Json) {
     }
 
     /** Rozwiązuje ścieżkę względem roota projektu i odrzuca ucieczki z sandboxu. */
-    private fun resolve(root: File, path: String): File {
-        if (path.isBlank()) throw SecurityException("Pusta ścieżka")
-        val base = root.canonicalFile
-        val candidate = File(path)
-        val resolved = (if (candidate.isAbsolute) candidate else File(base, path)).canonicalFile
-        if (resolved != base && !resolved.path.startsWith(base.path + File.separator)) {
-            throw SecurityException("Ścieżka poza sandboxem projektu: $path")
-        }
-        return resolved
-    }
+    private fun resolve(root: File, path: String): Result<File> =
+        runCatching { SandboxPath.resolve(root, path) }
 
     private fun readFile(root: File, path: String, offset: Int?, limit: Int?): ToolResult {
         if (path.isBlank()) return ToolResult("Brak wymaganego argumentu: path", isError = true)
-        val file = resolve(root, path)
+        val file = resolve(root, path).getOrElse { ex -> return ToolResult(ex.message ?: "Odmowa dostępu", isError = true) }
         if (!file.exists()) return ToolResult("Plik nie istnieje: $path", isError = true)
         if (file.isDirectory) return ToolResult("To katalog, nie plik: $path (użyj list_dir)", isError = true)
         if (file.length() > 5L * 1024 * 1024) return ToolResult("Plik za duży (${file.length()} B), odczytuj fragmentami", isError = true)
@@ -188,17 +183,19 @@ class AgentTools @Inject constructor(private val json: Json) {
 
     private fun writeFile(root: File, path: String, content: String): ToolResult {
         if (path.isBlank()) return ToolResult("Brak wymaganego argumentu: path", isError = true)
-        val file = resolve(root, path)
+        val file = resolve(root, path).getOrElse { ex -> return ToolResult(ex.message ?: "Odmowa dostępu", isError = true) }
+        val contentSize = content.toByteArray().size
+        if (contentSize > 5L * 1024 * 1024) return ToolResult("Plik za duży ($contentSize B), zapisuj fragmentami", isError = true)
         file.parentFile?.mkdirs()
         file.writeText(content)
-        return ToolResult("Zapisano ${content.toByteArray().size} B do $path")
+        return ToolResult("Zapisano $contentSize B do $path")
     }
 
     private fun editFile(root: File, path: String, oldText: String?, newText: String?, replaceAll: Boolean): ToolResult {
         if (path.isBlank()) return ToolResult("Brak wymaganego argumentu: path", isError = true)
         if (oldText.isNullOrEmpty()) return ToolResult("Brak wymaganego argumentu: old_text", isError = true)
         if (newText == null) return ToolResult("Brak wymaganego argumentu: new_text", isError = true)
-        val file = resolve(root, path)
+        val file = resolve(root, path).getOrElse { ex -> return ToolResult(ex.message ?: "Odmowa dostępu", isError = true) }
         if (!file.exists()) return ToolResult("Plik nie istnieje: $path", isError = true)
         if (file.isDirectory) return ToolResult("To katalog, nie plik: $path", isError = true)
         if (file.length() > 5L * 1024 * 1024) return ToolResult("Plik za duży (${file.length()} B), użyj write_file fragmentami", isError = true)
@@ -228,7 +225,7 @@ class AgentTools @Inject constructor(private val json: Json) {
     }
 
     private fun listDir(root: File, path: String): ToolResult {
-        val dir = resolve(root, path)
+        val dir = resolve(root, path).getOrElse { ex -> return ToolResult(ex.message ?: "Odmowa dostępu", isError = true) }
         if (!dir.exists()) return ToolResult("Katalog nie istnieje: $path", isError = true)
         if (!dir.isDirectory) return ToolResult("To plik, nie katalog: $path", isError = true)
         val entries = dir.listFiles()?.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))?.take(500).orEmpty()
@@ -247,7 +244,7 @@ class AgentTools @Inject constructor(private val json: Json) {
         } catch (e: Exception) {
             return ToolResult("Nieprawidłowy regex: ${e.message}", isError = true)
         }
-        val target = resolve(root, path)
+        val target = resolve(root, path).getOrElse { ex -> return ToolResult(ex.message ?: "Odmowa dostępu", isError = true) }
         if (!target.exists()) return ToolResult("Ścieżka nie istnieje: $path", isError = true)
         val files = mutableListOf<File>()
         fun collect(f: File) {
@@ -282,7 +279,7 @@ class AgentTools @Inject constructor(private val json: Json) {
         if (normalizedPattern.isEmpty()) return ToolResult("Pusty wzorzec glob", isError = true)
         val matcher = GlobMatcher(normalizedPattern)
         val base = root.canonicalFile
-        val searchRoot = resolve(root, path)
+        val searchRoot = resolve(root, path).getOrElse { ex -> return ToolResult(ex.message ?: "Odmowa dostępu", isError = true) }
         if (!searchRoot.exists()) return ToolResult("Ścieżka nie istnieje: $path", isError = true)
 
         val files = mutableListOf<File>()
@@ -315,7 +312,8 @@ class AgentTools @Inject constructor(private val json: Json) {
         return ToolResult(header + shown.joinToString("\n") + suffix)
     }
 
-    private fun collectGlobFiles(base: File, dir: File, out: MutableList<File>) {
+    private fun collectGlobFiles(base: File, dir: File, out: MutableList<File>, depth: Int = 0) {
+        if (depth >= MAX_GLOB_DEPTH) return
         if (out.size >= MAX_GLOB_SCAN_FILES) return
         val children = dir.listFiles()?.sortedBy { it.name.lowercase() } ?: return
         for (child in children) {
@@ -323,8 +321,8 @@ class AgentTools @Inject constructor(private val json: Json) {
             val canonical = child.canonicalFile
             if (canonical != base && !canonical.path.startsWith(base.path + File.separator)) continue
             if (child.isDirectory) {
-                if (child.name in IGNORED_GLOB_DIRS) continue
-                collectGlobFiles(base, canonical, out)
+                if (child.name in SandboxPath.IGNORED_DIRS) continue
+                collectGlobFiles(base, canonical, out, depth + 1)
             } else if (child.isFile) {
                 out.add(canonical)
             }
@@ -454,7 +452,5 @@ class AgentTools @Inject constructor(private val json: Json) {
     }
 
     /** Parsuje zapisane toolCalls/toolResults do formatu bloków API (do odbudowy historii). */
-    fun toolUseBlocks(toolCallsJson: String): List<JsonObject> = try {
-        json.parseToJsonElement(toolCallsJson).jsonArray.map { it.jsonObject }
-    } catch (_: Exception) { emptyList() }
+    override fun toolUseBlocks(toolCallsJson: String): List<JsonObject> = toolCallParser.parse(toolCallsJson)
 }

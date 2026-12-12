@@ -1,7 +1,11 @@
 package com.pocketagent.agent
 
 import com.pocketagent.domain.model.MessageRole
+import com.pocketagent.domain.repo.AgentEvent
+import com.pocketagent.domain.repo.AgentRunner
+import com.pocketagent.domain.repo.AgentToolsPort
 import com.pocketagent.domain.repo.ChatRepository
+import com.pocketagent.domain.repo.LlmClient
 import com.pocketagent.domain.repo.ProjectRepository
 import com.pocketagent.domain.repo.SettingsRepository
 import io.github.sadami3066.sora.sdk.agent.Agent
@@ -62,26 +66,28 @@ class AgentLoop @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val projectRepository: ProjectRepository,
     private val chatRepository: ChatRepository,
-    private val llmClient: PiAiLlmClient,
-    private val tools: AgentTools,
+    private val llmClient: LlmClient,
+    private val tools: AgentToolsPort,
     private val json: Json
-) {
+) : AgentRunner {
     // Singleton żyje całą aplikację — własny scope zamiast wstrzykiwanego @ApplicationScope
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val _events = MutableSharedFlow<AgentEvent>(extraBufferCapacity = 64)
-    val events: SharedFlow<AgentEvent> = _events
+    override val events: SharedFlow<AgentEvent> = _events
+
+    private val toolCallParser = JsonToolCallParser(json)
 
     private var currentJob: Job? = null
 
     /** Startuje pętlę w tle; do UI służą [events]. */
-    fun runAsync(prompt: String, projectId: String) {
+    override fun runAsync(prompt: String, projectId: String) {
         currentJob?.cancel()
         currentJob = appScope.launch { run(prompt, projectId) }
     }
 
     /** Anuluje bieżące generowanie (F-08). */
-    suspend fun stop() {
+    override suspend fun stop() {
         currentJob?.cancel()
         currentJob = null
     }
@@ -294,14 +300,14 @@ class AgentLoop @Inject constructor(
             when (msg.role) {
                 MessageRole.USER -> out.add(UserMessage(PlainTextContent(msg.content), msg.createdAt))
                 MessageRole.ASSISTANT -> {
-                    val uses = msg.toolCalls?.let { tools.toolUseBlocks(it) }.orEmpty()
+                    val uses = msg.toolCalls?.let { toolCallParser.parse(it) }.orEmpty()
                     val contents = mutableListOf<Content>()
                     if (msg.content.isNotEmpty()) contents.add(TextContent(msg.content))
                     for (block in uses) {
-                        val id = block["id"]?.jsonPrimitive?.content.orEmpty()
-                        val name = block["name"]?.jsonPrimitive?.content.orEmpty()
+                        val id = toolCallParser.id(block)
+                        val name = toolCallParser.name(block)
                         if (id.isNotEmpty()) toolNamesById[id] = name
-                        val args = block["input"] as? JsonObject ?: JsonObject(emptyMap())
+                        val args = toolCallParser.input(block)
                         contents.add(SdkToolCall(id = id, name = name, arguments = args))
                     }
                     out.add(
@@ -320,7 +326,7 @@ class AgentLoop @Inject constructor(
                     )
                 }
                 MessageRole.TOOL -> {
-                    val blocks = msg.toolResults?.let { tools.toolUseBlocks(it) }.orEmpty()
+                    val blocks = msg.toolResults?.let { toolCallParser.parse(it) }.orEmpty()
                     if (blocks.isEmpty()) {
                         out.add(
                             ToolResultMessage(
@@ -333,15 +339,14 @@ class AgentLoop @Inject constructor(
                         )
                     } else {
                         for (block in blocks) {
-                            val id = block["tool_use_id"]?.jsonPrimitive?.content.orEmpty()
-                            val text = (block["content"] as? JsonPrimitive)?.content
-                                ?: block["content"]?.toString().orEmpty()
+                            val id = toolCallParser.toolUseId(block)
+                            val text = toolCallParser.content(block)
                             out.add(
                                 ToolResultMessage(
                                     toolCallId = id,
                                     toolName = toolNamesById[id] ?: "tool",
                                     content = listOf(TextContent(text)),
-                                    isError = (block["is_error"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                                    isError = toolCallParser.isError(block),
                                     timestamp = msg.createdAt,
                                 )
                             )
@@ -359,11 +364,4 @@ class AgentLoop @Inject constructor(
     }
 }
 
-sealed interface AgentEvent {
-    data class Started(val sessionId: String) : AgentEvent
-    data class Token(val text: String) : AgentEvent
-    data class ToolCall(val name: String, val args: String) : AgentEvent
-    data class ToolResult(val name: String, val summary: String, val isError: Boolean) : AgentEvent
-    data class Error(val message: String) : AgentEvent
-    data class Finished(val sessionId: String, val cancelled: Boolean = false) : AgentEvent
-}
+

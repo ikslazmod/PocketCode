@@ -76,6 +76,14 @@ class FilesViewModel @Inject constructor(
         _editor.value = null
     }
 
+    suspend fun readProjectFileContent(projectId: String, path: String): String =
+        gitRepository.readProjectFile(projectId, path)
+
+    suspend fun saveFile(projectId: String, path: String, content: String) {
+        gitRepository.writeProjectFile(projectId, path, content)
+        _messages.emit(FilesMessage.FILE_SAVED)
+    }
+
     /** URL remote `origin`; null = nieustawiony (wtedy pokazujemy pole konfiguracji). */
     private val _remoteUrl = MutableStateFlow<String?>(null)
     val remoteUrl: StateFlow<String?> = _remoteUrl.asStateFlow()

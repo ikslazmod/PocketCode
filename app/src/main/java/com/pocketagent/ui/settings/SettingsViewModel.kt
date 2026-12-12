@@ -40,11 +40,13 @@ class SettingsViewModel @Inject constructor(
     private val _bashEnabled = MutableStateFlow(false)
     val bashEnabled: StateFlow<Boolean> = _bashEnabled.asStateFlow()
 
+    private val _homeDisplayName = MutableStateFlow("Michał")
+    val homeDisplayName: StateFlow<String> = _homeDisplayName.asStateFlow()
+
     init {
         viewModelScope.launch {
             _githubToken.value = settings.getGithubToken()
-        }
-        viewModelScope.launch {
+            settings.observeHomeDisplayName().collect { _homeDisplayName.value = it }
             settings.observeSelectedProvider().collect { p ->
                 _provider.value = p
                 val config = settings.getConfig(p)
@@ -52,14 +54,8 @@ class SettingsViewModel @Inject constructor(
                 _baseUrl.value = config.baseUrl
                 _model.value = config.model
             }
-        }
-        viewModelScope.launch {
             settings.observeThemeMode().collect { _themeMode.value = it }
-        }
-        viewModelScope.launch {
             settings.observeDynamicColor().collect { _dynamicColor.value = it }
-        }
-        viewModelScope.launch {
             settings.observeBashEnabled().collect { _bashEnabled.value = it }
         }
     }
@@ -79,7 +75,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.saveApiKey(_provider.value, value) }
     }
 
-    fun saveEndpoint(baseUrl: String, model: String) {
+    fun saveEndpointAndModel(baseUrl: String, model: String) {
         _baseUrl.value = baseUrl
         _model.value = model
         viewModelScope.launch { settings.saveEndpoint(_provider.value, baseUrl, model) }
@@ -108,5 +104,10 @@ class SettingsViewModel @Inject constructor(
     fun setBashEnabled(enabled: Boolean) {
         _bashEnabled.value = enabled
         viewModelScope.launch { settings.setBashEnabled(enabled) }
+    }
+
+    fun setHomeDisplayName(name: String) {
+        _homeDisplayName.value = name
+        viewModelScope.launch { settings.setHomeDisplayName(name) }
     }
 }

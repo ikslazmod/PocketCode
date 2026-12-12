@@ -1,6 +1,7 @@
 package com.pocketagent.agent
 
 import com.pocketagent.domain.model.LlmConfig
+import com.pocketagent.domain.repo.LlmClient
 import io.github.sadami3066.sora.sdk.ai.AssistantMessageEventStream
 import io.github.sadami3066.sora.sdk.ai.Context
 import io.github.sadami3066.sora.sdk.ai.Model
@@ -31,11 +32,11 @@ import javax.inject.Singleton
  * in-memory, a klucz trafia wyłącznie przez naszą konfigurację i opcje wywołania.
  */
 @Singleton
-class PiAiLlmClient @Inject constructor() {
+class PiAiLlmClient @Inject constructor() : LlmClient {
     private val transport: HttpTransport by lazy { defaultHttpTransport() }
 
     /** Składa [Models] z jednym skonfigurowanym dostawcą i rozwiązuje wybrany model. */
-    suspend fun resolve(config: LlmConfig): Pair<Models, Model> {
+    override suspend fun resolve(config: LlmConfig): Pair<Models, Model> {
         val provider = config.provider
         val modelId = config.model.trim()
         val baseUrl = config.baseUrl.trim().trimEnd('/')
@@ -102,7 +103,7 @@ class PiAiLlmClient @Inject constructor() {
      * [StreamFn] dla pętli `pi-agent` (Etap 3): kontekst SDK jest opakowaniem wiadomości,
      * więc rozpakowujemy go do [Context] dla `Models.stream`.
      */
-    fun streamFn(models: Models, config: LlmConfig, sessionId: String): StreamFn = { model, context, options ->
+    override fun streamFn(models: Models, config: LlmConfig, sessionId: String): StreamFn = { model, context, options ->
         stream(
             models,
             model,

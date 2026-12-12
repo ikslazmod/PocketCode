@@ -1,7 +1,6 @@
 package com.pocketagent.ui.chat
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +35,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pocketagent.R
+import com.pocketagent.ui.components.BorderedCard
 import com.pocketagent.ui.components.PillComposer
 
 @Composable
@@ -217,17 +217,14 @@ private fun MessageContent(content: String) {
 /** Bordered code card with line-number gutter (Figma CodeBlock). */
 @Composable
 private fun CodeBlock(code: String) {
-    val scheme = MaterialTheme.colorScheme
     val lines = code.split("\n")
     val lineStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
-    Row(
+    BorderedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainerLow)
-            .border(1.dp, scheme.outline, RoundedCornerShape(16.dp))
             .horizontalScroll(rememberScrollState())
-            .padding(vertical = 8.dp)
+            .padding(vertical = 8.dp),
+        contentPadding = PaddingValues(vertical = 8.dp)
     ) {
         Column(
             modifier = Modifier.width(40.dp).padding(end = 8.dp),
@@ -237,7 +234,7 @@ private fun CodeBlock(code: String) {
                 Text(
                     text = (i + 1).toString(),
                     style = lineStyle,
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.66f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.66f)
                 )
             }
         }
@@ -246,7 +243,7 @@ private fun CodeBlock(code: String) {
                 Text(
                     text = line.ifEmpty { " " },
                     style = lineStyle,
-                    color = scheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

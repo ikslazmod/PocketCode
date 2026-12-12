@@ -26,4 +26,8 @@ interface SettingsRepository {
     /** Narzędzie bash dla agenta: wyłączone domyślnie, włączane jawnie w Ustawieniach (opt-in). */
     fun observeBashEnabled(): Flow<Boolean>
     suspend fun setBashEnabled(enabled: Boolean)
+
+    /** Imię wyświetlane na ekranie startowym (R1.9). Domyślnie "Michał". */
+    fun observeHomeDisplayName(): Flow<String>
+    suspend fun setHomeDisplayName(name: String)
 }

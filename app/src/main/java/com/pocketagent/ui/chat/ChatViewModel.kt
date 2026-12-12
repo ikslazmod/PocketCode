@@ -3,14 +3,16 @@ package com.pocketagent.ui.chat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pocketagent.agent.AgentEvent
-import com.pocketagent.agent.AgentLoop
+import com.pocketagent.agent.JsonToolCallParser
 import com.pocketagent.domain.model.Message
+import com.pocketagent.domain.repo.AgentEvent
+import com.pocketagent.domain.repo.AgentRunner
 import com.pocketagent.domain.model.MessageRole
 import com.pocketagent.domain.repo.ChatRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -21,12 +23,15 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ChatViewModel @Inject constructor(
-    private val agentLoop: AgentLoop,
+    private val agentRunner: AgentRunner,
     private val chatRepository: ChatRepository,
-    private val savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle,
+    private val json: Json
 ) : ViewModel() {
 
     val projectId: String = checkNotNull(savedStateHandle["projectId"])
+
+    private val toolCallParser = JsonToolCallParser(json)
 
     /** Prompt startowy z ekranu głównego (pole nowego czatu), do wysłania raz. */
     private var pendingInitialPrompt: String? = savedStateHandle["prompt"]
@@ -53,7 +58,7 @@ class ChatViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            agentLoop.events.collect { event ->
+            agentRunner.events.collect { event ->
                 when (event) {
                     is AgentEvent.Started -> {
                         _isRunning.value = true
@@ -93,7 +98,7 @@ class ChatViewModel @Inject constructor(
 
     fun send(text: String) {
         if (text.isBlank() || _isRunning.value) return
-        agentLoop.runAsync(prompt = text, projectId = projectId)
+        agentRunner.runAsync(prompt = text, projectId = projectId)
     }
 
     /**
@@ -109,7 +114,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun stop() {
-        viewModelScope.launch { agentLoop.stop() }
+        viewModelScope.launch { agentRunner.stop() }
     }
 
     fun dismissError() {
@@ -129,20 +134,10 @@ class ChatViewModel @Inject constructor(
 
     private fun parseToolCallLabels(toolCallsJson: String?): List<String> {
         if (toolCallsJson.isNullOrBlank()) return emptyList()
-        return try {
-            Json.parseToJsonElement(toolCallsJson).jsonArray.map { block ->
-                val name = block.jsonObject["name"]?.jsonPrimitive?.content.orEmpty()
-                "» $name"
-            }
-        } catch (_: Exception) {
-            emptyList()
+        return toolCallParser.parse(toolCallsJson).map { block: JsonObject ->
+            "» ${toolCallParser.name(block)}"
         }
     }
 }
 
-data class UiMessage(
-    val id: String,
-    val role: String,
-    val content: String,
-    val toolCalls: List<String> = emptyList()
-)
+

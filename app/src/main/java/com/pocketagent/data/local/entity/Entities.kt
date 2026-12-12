@@ -54,20 +54,4 @@ data class MessageEntity(
     val createdAt: Long
 )
 
-@Entity(
-    tableName = "memory_entries",          // local/memory/
-    foreignKeys = [ForeignKey(
-        entity = ProjectEntity::class,
-        parentColumns = ["id"],
-        childColumns = ["projectId"],
-        onDelete = ForeignKey.CASCADE
-    )],
-    indices = [Index("projectId")]
-)
-data class MemoryEntity(
-    @PrimaryKey val id: String,
-    val projectId: String,
-    val key: String,                       // nazwa pliku
-    val content: String,
-    val updatedAt: Long
-)
+

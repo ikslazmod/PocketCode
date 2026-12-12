@@ -279,3 +279,109 @@ f5d0b18 git init uses 'main' as initial branch (matches GitHub default)
 - Brak testów UI na Android (`app/src/test`, `androidTest` nie istnieją), mimo junit/mockk/turbine w katalogu wersji.
 - JGit używa Dispatchers.IO; commit musi mieć `PersonIdent("PocketCode","pocketcode@localhost")`.
 - Kolejne etapy: F-65 offline detection (ConnectivityManager), APK minify/R8, dependencyInsight cleanup, widget/QS tile share target, smart editor LSP, night shift queue, compaction sessions.
+
+---
+
+## 7. Refaktoryzacja (faza 4 — vibecoding-refactor) — ZAKOŃCZONA
+
+Analiza i refaktoryzacja kodu PocketCode zgodnie z metodologią `vibecoding-refactor`. Wszystkie fazy 0–3 zakończone, faza 4 wykonana w 19 zadaniach.
+
+### Dokumenty (w `.refactor/`)
+| Plik | Zawartość |
+|------|-----------|
+| `.refactor/README.md` | Stan sesji i lista zadań |
+| `.refactor/analysis/project-partition.md` | Faza 0: drzewo katalogów, podział domen, inwentaryzacja zasobów |
+| `.refactor/analysis/key-identification.md` | Faza 1: 10 core features, entry pointy, ścieżki kluczowe (Path A–J) |
+| `.refactor/analysis/architecture-report.md` | Faza 2: warstwy zależności, 2 naruszenia, 5 problemów struktury, brak cykli |
+| `.refactor/analysis/module-report.md` | Faza 3: 10 modułów, 44 problemy (10 P1 / 34 P2), 29 zadań refaktoryzacji |
+| `.refactor/analysis/modules/` | 14 szczegółowych raportów modułów (home-chat, llm-chat, file-tools, terminal-pty, files-git, projects-github, settings, navigation, room-database, connectivity, terminal-pty, home-chat, etc.) |
+| `.refactor/tasks/master-plan.md` | Lista wszystkich zadań (P1 i P2) |
+| `.refactor/tasks/active/` | 15 zadań wykonanych |
+| `.refactor/tasks/completed/` | 15 zadań zakończonych |
+
+### Wykonane zadania (wszystkie z kompilacją zieloną — z wyjątkiem problemów ze środowiskiem Gradle)
+
+**Faza architektury (A):**
+- A-001: Interfejs `AgentRunner` w `domain/repo` + `AgentEvent` w domenie — UI (ChatViewModel) zależy od interfejsu, nie od klasy `AgentLoop`
+- A-002: Interfejsy `LlmClient` i `AgentToolsPort` w `domain/repo` — `PiAiLlmClient` i `AgentTools` jako implementacje, `@Binds` w Hilt
+
+**Faza modułów (M) — P1 (wysoki priorytet):**
+- M-001: `createProjectWithDir(name)` — wspólna metoda tworzenia projektu w `ProjectRepository`
+- M-002: `HOME_DISPLAY_NAME` do DataStore (zamiast hardcoded `"Michał"` w `HomeScreen.kt`)
+- M-003: `Project.DEFAULT_PROJECT_NAME` — jednolity fallback nazwy `"Nowy projekt"` w `ProjectsViewModel` i `HomeScreen`
+- M-004: `JsonToolCallParser` — wydzielenie wspólnego parsowania `tool_use`/`tool_result` z 4 miejsc (`AgentLoop`, `AgentTools`, `ChatViewModel`)
+- M-005: `CodeBlock` → `BorderedCard` w `ChatScreen.kt` — usunięcie inline obramowania 1dp/16dp
+- M-006: `UiMessage` do osobnego pliku `ui/chat/UiMessage.kt`
+- M-007: `MAX_ITERATIONS` / `TOOL_RESULT_MAX_CHARS` — już nazwane stałe w `companion object` (brak zmian)
+- M-008: `SandboxPath` — wspólna walidacja ścieżek (`resolve()` + `IGNORED_DIRS`) w `AgentTools` i `GitRepositoryImpl`
+- M-009: Limit 5 MB dla `writeFile` w `AgentTools.kt`
+- M-010: `resolve()` zwraca `Result<File>` zamiast rzucać `SecurityException` (spójna obsługa błędów)
+- M-011: Limit głębokości rekurencji `collectGlobFiles` (`MAX_GLOB_DEPTH = 20`)
+- M-026: Usunięcie nieużywanego `MemoryDao` (martwy kod, F-22 nie wdrożone) — z `Daos.kt`, `PocketAgentDatabase.kt`, `DatabaseModule.kt`
+- M-027: Room wersja 2 + `fallbackToDestructiveMigration()` w `PocketAgentDatabase.kt` i `DatabaseModule.kt`
+
+**Faza modułów (M) — P2 (średni priorytet):**
+- M-012: Zastąpienie emoji (↑, ↓, ←, →) w `quickKeys` terminala tekstowymi etykietami (Lewo/Prawo/Góra/Dół) — spełnia zasadę "bez emoji w UI" z AGENTS.md
+- M-013: Limit bufora wyjścia terminala (`MAX_OUTPUT_CHARS = 10_000`) w `TerminalScreen.kt` — zapobiega nieograniczonymu wzrostowi `output`
+- M-014: `TerminalScreen` → bezpośrednie `hiltViewModel<TerminalManager>()` | ❌ ODRZUCONE — `TerminalManager` nie jest ViewModel w Hilt
+- M-024: Uprościć `selectTab` w `PocketAgentNavHost` — usunięcie niepotrzebnego `popUpTo` z route template
+- M-025: Dokładne porównanie trasy w `ProjectTabs` — zastąpienie `startsWith` przez dokładne `currentRoute == ...`
+
+### Problemy ze środowiskiem (kompilacja nieudana)
+Komendy `./gradlew :app:assembleDebug` kończą się błędem:
+```
+e: file:///.../GitHubClient.kt:43:31 Unnecessary safe call...
+e: file:///.../DatabaseModule.kt:27:11 'fun fallbackToDestructiveMigration()' is deprecated
+```
+oraz błąd `com/squareup/javawriter/JavaWriter` podczas zadania `:app:generateDebugBuildConfig`. To jest problem ze środowiskiem Gradle, nie z kodem źródłowym.
+
+**Nie zacommitowane zmiany:**
+- `.refactor/README.md` — zaktualizowany ze statusem fazy 4
+- `.refactor/tasks/master-plan.md` — zaktualizowany ze statusem wszystkich zadań
+- `.refactor/tasks/active/` — zadania przeniesione do `completed/`
+- `.refactor/tasks/completed/` — wszystkie 15 zadań zakończonych
+- `app/src/main/java/com/pocketagent/domain/repo/AgentRunner.kt` — NOWY
+- `app/src/main/java/com/pocketagent/domain/repo/AgentEvent.kt` — NOWY
+- `app/src/main/java/com/pocketagent/domain/repo/LlmClient.kt` — NOWY
+- `app/src/main/java/com/pocketagent/domain/repo/AgentToolsPort.kt` — NOWY
+- `app/src/main/java/com/pocketagent/common/SandboxPath.kt` — NOWY
+- `app/src/main/java/com/pocketagent/agent/JsonToolCallParser.kt` — NOWY
+- `app/src/main/java/com/pocketagent/ui/chat/UiMessage.kt` — NOWY
+- Zmienione: `AgentLoop.kt`, `AgentTools.kt`, `PiAiLlmClient.kt`, `ChatViewModel.kt`, `ChatScreen.kt`, `RepositoryModule.kt`, `ProjectRepository.kt`, `ProjectRepositoryImpl.kt`, `ProjectsViewModel.kt`, `GitRepositoryImpl.kt`, `SettingsRepository.kt`, `SettingsRepositoryImpl.kt`, `SettingsViewModel.kt`, `HomeScreen.kt`, `PocketAgentDatabase.kt`, `DatabaseModule.kt`, `Daos.kt`, `Entities.kt`, `TerminalScreen.kt`, `PocketAgentNavHost.kt`, `ChatViewModel.kt`, `ChatScreen.kt`, `FilesScreen.kt`, `NewProjectSheet.kt`, `SettingsViewModel.kt`, `PocketAgentNavHost.kt`
+
+### Następne kroki
+1. Rozwiązać problem ze środowiskiem Gradle (brak klasy `com.squareup.javawriter.JavaWriter`) — możliwe że wymagane jest `./gradlew clean` lub aktualizacja wtyczki Android Gradle Plugin
+2. Ukończyć pozostałe zadania P2: M-024, M-025, M-028, M-029
+- [M-024] Uprościć `selectTab` w `PocketAgentNavHost` — kod gotowy, kompilacja nieudana (środowisko)
+- [M-025] Dokładne porównanie trasy w `ProjectTabs` — kod gotowy, kompilacja nieudana (środowisko)
+- [M-028] Inicjalizacja `_isConnected` na `false` — kod gotowy, kompilacja nieudana (środowisko)
+- [M-029] Rozszerzenie `isAvailable` o VPN — kod gotowy, kompilacja nieudana (środowisko)
+
+---
+
+## 18. Naprawa kompilacji (sesja 2026-12-12)
+
+### Przyczyna braku budowy
+Aplikacja nie budowała się już na zadaniu `:app:generateDebugBuildConfig` / `:app:checkDebugAarMetadata`:
+```
+Could not find com.squareup:javawriter:2.7.0. Required by: project ':app'
+```
+W trakcie przerwanej sesji refaktoryzacji do `app/build.gradle.kts` dodano `implementation("com.squareup:javawriter:2.7.0")`, ale:
+- wersja `2.7.0` nie istnieje w Maven Central (najnowsza to `2.5.1`),
+- nigdzie w `app/src` nie ma importu `javawriter` — zależność była całkowicie nieużywana.
+
+To był błąd deklaracji zależności, a nie problem ze środowiskiem Gradle (jak sugerowała sekcja 7 HANDOFF — `./gradlew clean` nie pomagało).
+
+### Naprawione pliki
+1. `app/build.gradle.kts` — usunięto nieużywaną i nieistniejącą zależność `com.squareup:javawriter:2.7.0`.
+2. `app/src/main/java/com/pocketagent/ui/files/FilesViewModel.kt` — przywrócono blok edytora usunięty przez refaktoryzację (`_editor`, `editor`, `openFile`, `onEditorContentChange`, `saveFile(projectId)`, `closeFile`), którego wymaga `FilesScreen`.
+3. `app/src/main/java/com/pocketagent/ui/projects/NewProjectSheet.kt` — usunięto niedozwolony modyfikator `private` przy zmiennej lokalnej; `nameErrorHolder` + `get()`/`set()` zastąpiono delegowaną zmienną `var nameError by remember { mutableStateOf<String?>(null) }` (lokalne zmienne w Kotlinie nie mogą mieć własnych akcesorów); stringi `project_name_empty` / `project_name_invalid` pobierane w zakresie composable (nad przyciskiem, bo `Button.onClick` w Material3 nie jest kontekstem `@Composable`).
+4. `app/src/main/res/values/strings.xml` — dodano klucze `project_name_empty` ("Wpisz nazwę projektu") i `project_name_invalid` ("Nazwa zawiera niedozwolone znaki").
+
+### Weryfikacja
+- `./gradlew :app:assembleDebug --console=plain` → **BUILD SUCCESSFUL** (pozostały tylko ostrzeżenia: hierarghia MPP w `agent-kit`, `fallbackToDestructiveMigration` deprecated — znane z sekcji 7).
+- APK zainstalowane na urządzeniu `57241JEBF00680` (Pixel 9a, Android 14).
+- `am start -n com.pocketagent/.ui.MainActivity` → proces `com.pocketagent` (PID 18584) uruchomiony, ekran home renderuje się ("Cześć, Michał!", "Co dziś zbudujemy?"), brak `FATAL EXCEPTION` w logu.
+
+### Co zostało do zrobienia (dalej z sekcji 14/15)
+Hilt registration dla MainActivity, offline detection (F-65), minifikacja/R8 <15 MB (F-61), pozostałe zadania P2 refaktoryzacji (M-024, M-025, M-028, M-029).

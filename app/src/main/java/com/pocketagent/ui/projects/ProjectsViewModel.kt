@@ -50,19 +50,14 @@ class ProjectsViewModel @Inject constructor(
 
     fun createProject(name: String, onCreated: ((String) -> Unit)? = null) {
         viewModelScope.launch {
-            val project = repository.createProject(name.ifBlank { "Nowy projekt" })
+            val project = repository.createProjectWithDir(name.ifBlank { Project.DEFAULT_PROJECT_NAME })
             onCreated?.invoke(project.id) ?: _events.emit(ProjectsEvent.OpenProject(project.id))
         }
     }
 
     fun createDemoProject(onCreated: (String) -> Unit) {
         viewModelScope.launch {
-            val project = repository.createProject("Demo Workspace")
-            // F-54: pliki demo w sandboxie projektu
-            val dir = File(project.localPath)
-            File(dir, "README.md").writeText("# Demo Workspace\n\nProjekt demo PocketCode.\n")
-            File(dir, "Main.kt").writeText("fun main() {\n    println(\"Hello from PocketCode\")\n}\n")
-            File(dir, "build.gradle.kts").writeText("plugins { kotlin(\"jvm\") }\n")
+            val project = repository.createDemoProject("Demo Workspace")
             onCreated(project.id)
         }
     }

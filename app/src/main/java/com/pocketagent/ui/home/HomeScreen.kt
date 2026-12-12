@@ -82,10 +82,6 @@ import com.pocketagent.ui.settings.SettingsViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-// TODO(onboarding): docelowo imię użytkownika pytamy przy pierwszym uruchomieniu
-// i zapisujemy w ustawieniach; na razie wpisane na sztywno.
-private const val HOME_DISPLAY_NAME = "Michał"
-
 /**
  * Ekran startowy: powitanie z imieniem, dwurzędowe pole nowego czatu pośrodku
  * (pill composer jak w Figma MessageComposer; w dolnym rzędzie mikrofon —
@@ -110,6 +106,7 @@ fun HomeScreen(
     val projects by viewModel.projects.collectAsStateWithLifecycle()
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
     val modelName by settingsViewModel.model.collectAsStateWithLifecycle()
+    val homeDisplayName by settingsViewModel.homeDisplayName.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val dark = when (themeMode) {
         "dark" -> true
@@ -185,7 +182,7 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.home_greeting, HOME_DISPLAY_NAME),
+                        text = stringResource(R.string.home_greeting, homeDisplayName),
                         style = MaterialTheme.typography.headlineLarge.copy(
                             fontWeight = FontWeight.SemiBold
                         ),
@@ -202,7 +199,7 @@ fun HomeScreen(
                                 prompt = ""
                                 val name = text.lineSequence().firstOrNull { it.isNotBlank() }
                                     ?.trim()?.take(48)
-                                    ?.takeIf { it.isNotEmpty() } ?: "Nowy projekt"
+                                    ?.takeIf { it.isNotEmpty() } ?: Project.DEFAULT_PROJECT_NAME
                                 viewModel.createProject(name) { id -> onOpenProject(id, text) }
                             }
                         },

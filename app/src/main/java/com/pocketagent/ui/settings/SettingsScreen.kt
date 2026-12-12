@@ -148,7 +148,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
                 )
                 OutlinedTextField(
                     value = baseUrl,
-                    onValueChange = { viewModel.saveEndpoint(it, model) },
+                    onValueChange = { viewModel.saveEndpointAndModel(it, model) },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     shape = RoundedCornerShape(12.dp),
                     placeholder = { Text(provider.defaultBaseUrl) },
@@ -156,7 +156,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
                 )
                 OutlinedTextField(
                     value = model,
-                    onValueChange = { viewModel.saveEndpoint(baseUrl, it) },
+                    onValueChange = { viewModel.saveEndpointAndModel(baseUrl, it) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp),

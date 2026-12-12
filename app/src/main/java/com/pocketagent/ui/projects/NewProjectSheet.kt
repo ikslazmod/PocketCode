@@ -40,6 +40,11 @@ fun NewProjectSheet(
     onCreated: (String) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
+    var nameError by remember { mutableStateOf<String?>(null) }
+
+    val projectNameEmpty = stringResource(R.string.project_name_empty)
+    val projectNameInvalid = stringResource(R.string.project_name_invalid)
+
     val repoList by viewModel.repoList.collectAsStateWithLifecycle()
     val cloning by viewModel.cloning.collectAsStateWithLifecycle()
 
@@ -58,11 +63,30 @@ fun NewProjectSheet(
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.project_name)) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                supportingText = {
+                    if (nameError != null) {
+                        Text(
+                            text = nameError ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
             )
             Button(
-                onClick = { viewModel.createProject(name) { onCreated(it) } },
-                enabled = !cloning,
+                onClick = {
+                    val trimmed = name.trim()
+                    if (trimmed.isEmpty()) {
+                        nameError = projectNameEmpty
+                    } else if (trimmed.contains("/") || trimmed.contains("\\") || trimmed.contains("..")) {
+                        nameError = projectNameInvalid
+                    } else {
+                        nameError = null
+                        viewModel.createProject(trimmed) { onCreated(it) }
+                    }
+                },
+                enabled = !cloning && nameError == null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 16.dp)

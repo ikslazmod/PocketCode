@@ -26,7 +26,9 @@ class ProjectRepositoryImpl @Inject constructor(
     override suspend fun getProject(id: String): Project? =
         projectDao.getById(id)?.toDomain()
 
-    override suspend fun createProject(name: String): Project {
+    override suspend fun createProject(name: String): Project = createProjectWithDir(name)
+
+    override suspend fun createProjectWithDir(name: String): Project {
         val now = System.currentTimeMillis()
         val id = UUID.randomUUID().toString()
         val localPath = File(context.filesDir, "projects/$id").apply { mkdirs() }.absolutePath
@@ -41,6 +43,15 @@ class ProjectRepositoryImpl @Inject constructor(
         )
         projectDao.insert(entity)
         return entity.toDomain()
+    }
+
+    override suspend fun createDemoProject(name: String): Project {
+        val project = createProjectWithDir(name)
+        val dir = File(project.localPath)
+        File(dir, "README.md").writeText("# Demo Workspace\n\nProjekt demo PocketCode.\n")
+        File(dir, "Main.kt").writeText("fun main() {\n    println(\"Hello from PocketCode\")\n}\n")
+        File(dir, "build.gradle.kts").writeText("plugins { kotlin(\"jvm\") }\n")
+        return project
     }
 
     override suspend fun renameProject(id: String, newName: String) {

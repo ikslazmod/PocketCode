@@ -17,7 +17,7 @@ class NetworkRepositoryImpl @Inject constructor(
     private val securePrefs: SecurePrefs
 ) : NetworkRepository {
 
-    private val _isConnected = MutableStateFlow(true)
+    private val _isConnected = MutableStateFlow(false)
     override val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
     init {
@@ -52,6 +52,7 @@ class NetworkRepositoryImpl @Inject constructor(
         return capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true ||
             capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true ||
             capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true ||
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true ||
             capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }
 }

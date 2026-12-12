@@ -61,15 +61,16 @@ private class PtyGridSize {
 
 private const val MAX_PTY_COLUMNS = 500
 private const val MAX_PTY_ROWS = 200
+private const val MAX_OUTPUT_CHARS = 10_000
 
 private val quickKeys = listOf(
     QuickKey("Esc", "Escape", "\u001b"),
     QuickKey("Tab", "Tab", "\t"),
     QuickKey("Ctrl", "Control", ""),
-    QuickKey("←", "Strzałka w lewo", "\u001b[D"),
-    QuickKey("→", "Strzałka w prawo", "\u001b[C"),
-    QuickKey("↑", "Strzałka w górę", "\u001b[A"),
-    QuickKey("↓", "Strzałka w dół", "\u001b[B")
+    QuickKey("Lewo", "Strzałka w lewo", "\u001b[D"),
+    QuickKey("Prawo", "Strzałka w prawo", "\u001b[C"),
+    QuickKey("Góra", "Strzałka w górę", "\u001b[A"),
+    QuickKey("Dół", "Strzałka w dół", "\u001b[B")
 )
 
 @Composable
@@ -102,7 +103,7 @@ fun TerminalScreen(
             session.resize(gridSize.columns, gridSize.rows)
         }
         session.output.collect { chunk ->
-            output += chunk
+            output = (output + chunk).takeLast(MAX_OUTPUT_CHARS)
         }
     }
 

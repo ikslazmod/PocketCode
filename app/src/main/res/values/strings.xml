@@ -41,6 +41,8 @@
 
     <!-- Sheet nowego projektu -->
     <string name="project_name">Nazwa projektu</string>
+    <string name="project_name_empty">Wpisz nazwę projektu</string>
+    <string name="project_name_invalid">Nazwa zawiera niedozwolone znaki</string>
     <string name="create_empty_project">Utwórz pusty projekt</string>
     <string name="demo_workspace">Demo Workspace</string>
     <string name="demo_workspace_desc">Projekt demo z README.md, Main.kt i build.gradle.kts oraz git init.</string>

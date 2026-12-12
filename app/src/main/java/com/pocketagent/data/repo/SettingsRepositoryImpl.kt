@@ -32,6 +32,7 @@ class SettingsRepositoryImpl @Inject constructor(
     private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
     private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     private val KEY_BASH_ENABLED = booleanPreferencesKey("bash_enabled")
+    private val KEY_HOME_DISPLAY_NAME = stringPreferencesKey("home_display_name")
     private fun keyBaseUrl(p: String) = stringPreferencesKey("base_url_$p")
     private fun keyModel(p: String) = stringPreferencesKey("model_$p")
 
@@ -98,5 +99,12 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setBashEnabled(enabled: Boolean) {
         dataStore.edit { it[KEY_BASH_ENABLED] = enabled }
+    }
+
+    override fun observeHomeDisplayName(): Flow<String> =
+        dataStore.data.map { it[KEY_HOME_DISPLAY_NAME] ?: "Michał" }
+
+    override suspend fun setHomeDisplayName(name: String) {
+        dataStore.edit { it[KEY_HOME_DISPLAY_NAME] = name.trim() }
     }
 }

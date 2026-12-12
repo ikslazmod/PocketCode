@@ -30,7 +30,7 @@ class PtyTerminalSession(
 ) : TerminalSession {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val _output = MutableSharedFlow<String>(extraBufferCapacity = 4096)
+    private val _output = MutableSharedFlow<String>(replay = MAX_OUTPUT_MESSAGES, extraBufferCapacity = MAX_OUTPUT_MESSAGES)
     override val output: SharedFlow<String> = _output.asSharedFlow()
 
     private val ptsPath: String
@@ -114,5 +114,6 @@ class PtyTerminalSession(
     companion object {
         const val DEFAULT_COLUMNS = 80
         const val DEFAULT_ROWS = 24
+        const val MAX_OUTPUT_MESSAGES = 1000
     }
 }

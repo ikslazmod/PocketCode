@@ -3,7 +3,6 @@ package com.pocketagent.di
 import android.content.Context
 import androidx.room.Room
 import com.pocketagent.data.local.PocketAgentDatabase
-import com.pocketagent.data.local.dao.MemoryDao
 import com.pocketagent.data.local.dao.MessageDao
 import com.pocketagent.data.local.dao.ProjectDao
 import com.pocketagent.data.local.dao.SessionDao
@@ -25,10 +24,10 @@ object DatabaseModule {
             context,
             PocketAgentDatabase::class.java,
             "pocketagent.db"
-        ).build()
+        ).fallbackToDestructiveMigration()
+            .build()
 
     @Provides fun provideProjectDao(db: PocketAgentDatabase): ProjectDao = db.projectDao()
     @Provides fun provideSessionDao(db: PocketAgentDatabase): SessionDao = db.sessionDao()
     @Provides fun provideMessageDao(db: PocketAgentDatabase): MessageDao = db.messageDao()
-    @Provides fun provideMemoryDao(db: PocketAgentDatabase): MemoryDao = db.memoryDao()
 }
