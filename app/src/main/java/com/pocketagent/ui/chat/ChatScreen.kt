@@ -270,7 +270,7 @@ private fun MessageBubble(message: UiMessage, viewModel: ChatViewModel) {
         // Assistant/tool: Markdown render + przyciski akcji pod odpowiedzią agenta.
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             for (segment in parseMarkdown(message.content)) {
                 renderMarkdownSegment(segment)
@@ -311,8 +311,7 @@ private fun renderMarkdownSegment(segment: MarkdownSegment) {
             }.copy(color = MaterialTheme.colorScheme.onSurface)
             renderInlineRow(
                 segment.inlines,
-                style = style,
-                modifier = Modifier.padding(top = 4.dp)
+                style = style
             )
         }
         is MarkdownSegment.ListItem -> {
