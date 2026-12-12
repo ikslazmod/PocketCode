@@ -36,8 +36,10 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Divider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -267,7 +269,7 @@ private fun MessageBubble(message: UiMessage, viewModel: ChatViewModel) {
         // Assistant/tool: Markdown render + przyciski akcji pod odpowiedzią agenta.
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             for (segment in parseMarkdown(message.content)) {
                 renderMarkdownSegment(segment)
@@ -333,6 +335,49 @@ private fun renderMarkdownSegment(segment: MarkdownSegment) {
             }
         }
         is MarkdownSegment.CodeBlock -> CodeBlock(segment.code, segment.lang)
+        is MarkdownSegment.Table -> {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                // Nagłówek
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    for (header in segment.headers) {
+                        Text(
+                            text = header,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                        )
+                    }
+                }
+                // Wiersze danych
+                for (row in segment.rows) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                    ) {
+                        for (cell in row) {
+                            Text(
+                                text = cell,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                            )
+                        }
+                    }
+                    Divider()
+                }
+            }
+        }
         is MarkdownSegment.HorizontalRule -> {
             Box(
                 modifier = Modifier

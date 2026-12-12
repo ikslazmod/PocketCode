@@ -1,5 +1,6 @@
 package com.pocketagent.ui.chat
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +25,7 @@ sealed interface MarkdownSegment {
     data class Heading(val level: Int, val inlines: List<Inline>) : MarkdownSegment
     data class ListItem(val inlines: List<Inline>) : MarkdownSegment
     data class CodeBlock(val code: String, val lang: String?) : MarkdownSegment
+    data class Table(val headers: List<String>, val rows: List<List<String>>) : MarkdownSegment
     object HorizontalRule : MarkdownSegment
     object BlankLine : MarkdownSegment
 }
@@ -71,6 +73,16 @@ fun parseMarkdown(content: String): List<MarkdownSegment> {
             segments += MarkdownSegment.HorizontalRule
             i++
             continue
+        }
+
+        // Tabela markdown: | nagłówek | nagłówek | po niej separator ---|---
+        if (trimmed.startsWith("|")) {
+            val table = parseTable(rawLines, i)
+            if (table != null) {
+                segments += table.first
+                i = table.second
+                continue
+            }
         }
 
         // Pusta linia
@@ -178,6 +190,49 @@ private fun parseInline(text: String): List<Inline> {
     return result
 }
 
+/**
+ * Próbuje sparsować tabelę markdown zaczynającą się w linii [i].
+ * Zwraca parę (Table, nowyIndeks) jeśli to tabela, lub null jeśli nie.
+ * Format:
+ * | Nagłówek 1 | Nagłówek 2 |
+ * |---|---|
+ * | Komórka 1 | Komórka 2 |
+ */
+private fun parseTable(lines: Array<String>, i: Int): Pair<MarkdownSegment.Table, Int>? {
+    if (i >= lines.size) return null
+    val headerLine = lines[i].trim()
+    if (!headerLine.startsWith("|")) return null
+
+    // Sprawdź czy następna linia to separator (zawiera ---)
+    if (i + 1 >= lines.size) return null
+    val separatorLine = lines[i + 1].trim()
+    if (!separatorLine.contains("---")) return null
+
+    // Parsuj nagłówki
+    val headers = splitTableRow(headerLine)
+
+    // Zbierz wiersze danych (od i+2 do końca tabeli)
+    val rows = mutableListOf<List<String>>()
+    var j = i + 2
+    while (j < lines.size) {
+        val rowLine = lines[j].trim()
+        if (!rowLine.startsWith("|")) break
+        rows.add(splitTableRow(rowLine))
+        j++
+    }
+
+    return Pair(MarkdownSegment.Table(headers, rows), j - 1)
+}
+
+/** Dzieli wiersz tabeli na komórki, usuwając otaczające |. */
+private fun splitTableRow(row: String): List<String> {
+    return row
+        .trimStart('|')
+        .trimEnd('|')
+        .split("|")
+        .map { it.trim() }
+}
+
 /** Renderuje sekwencję inline'ów jako wiersz Text'ów z dziedziczeniem stylu. */
 @Composable
 fun renderInlineRow(
@@ -187,6 +242,7 @@ fun renderInlineRow(
 ) {
     Row(
         modifier = modifier.wrapContentWidth(),
+        horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
         for (inline in inlines) {
