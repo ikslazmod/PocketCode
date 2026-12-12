@@ -135,7 +135,10 @@ class AgentLoop @Inject constructor(
             // Wyniki narzędzi (role=TOOL) są pomijane z kontekstu jeśli użytkownik wyłączył
             // "Uwzględniaj wyniki narzędzi w kontekście LLM" w Ustawieniach — oszczędza to tokeny.
             val includeToolResults = settingsRepository.observeToolResultsInContext().first()
-            val history = chatRepository.getMessages(sessionId)
+            val contextLimitK = settingsRepository.observeContextLimitK().first()
+            val allMessages = chatRepository.getMessages(sessionId)
+            val compactedMessages = compactHistory(allMessages, contextLimitK)
+            val history = compactedMessages
                 .filter { includeToolResults || it.role != MessageRole.TOOL }
                 .toSdkMessages(model)
             chatRepository.saveMessage(sessionId, MessageRole.USER, prompt)
@@ -360,6 +363,30 @@ class AgentLoop @Inject constructor(
             }
         }
         return out
+    }
+
+    /**
+     * Skraca historię wiadomości do limitu kontekstu (w tysiącach znaków ≈ tokenów).
+     * Usuwa najstarsze wiadomości (zachowuje najnowsze), aby zmieścić się w limicie.
+     * Zwraca oryginalną listę jeśli limit <= 0 lub nie przekroczony.
+     */
+    private fun compactHistory(messages: List<com.pocketagent.domain.model.Message>, limitK: Int): List<com.pocketagent.domain.model.Message> {
+        if (limitK <= 0 || messages.isEmpty()) return messages
+        val limitChars = limitK.toLong() * 1000
+        val totalChars = messages.sumOf { it.content.length }
+        if (totalChars <= limitChars) return messages
+
+        // Zbieraj od końca (najnowsze) aż do wyczerpania limitu
+        val result = mutableListOf<com.pocketagent.domain.model.Message>()
+        var currentChars = 0L
+        for (i in messages.indices.reversed()) {
+            val msg = messages[i]
+            if (currentChars + msg.content.length > limitChars && result.isNotEmpty()) break
+            result.add(0, msg)
+            currentChars += msg.content.length
+        }
+
+        return result
     }
 
     companion object {
