@@ -22,6 +22,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Adapter Etapu 2 integracji SuperPI: nasza konfiguracja LLM (DataStore + klucze
@@ -68,6 +70,52 @@ class PiAiLlmClient @Inject constructor() : LlmClient {
         val model = models.getModel(provider.id, modelId)
             ?: error("SDK nie utworzył modelu $modelId dla dostawcy ${provider.id}")
         return models to model
+    }
+
+    /**
+     * Pobiera listę dostępnych modeli z endpointu [baseUrl]/models dostawcy.
+     * Obsługuje format OpenAI-kompatybilny: { "data": [ { "id": "..." }, ... ] }.
+     * Przy błędzie zwraca pustą listę (użytkownik może wpisać model ręcznie).
+     */
+    override suspend fun listAvailableModels(config: LlmConfig): List<String> {
+        val baseUrl = config.baseUrl.trim().trimEnd('/')
+        val apiKey = config.apiKey.takeIf { it.isNotBlank() }
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = URL("$baseUrl/models")
+                val connection = url.openConnection()
+                if (connection !is HttpURLConnection) {
+                    emptyList()
+                } else {
+                    connection as HttpURLConnection
+                    connection.requestMethod = "GET"
+                    connection.connectTimeout = 10_000
+                    connection.readTimeout = 10_000
+                    connection.setRequestProperty("Accept", "application/json")
+                    apiKey?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+
+                    val responseCode = connection.responseCode
+                    if (responseCode != 200) {
+                        connection.errorStream?.bufferedReader()?.readText()
+                            ?.let { e -> System.err.println("Błąd pobierania modeli: $responseCode $e") }
+                        emptyList()
+                    } else {
+                        connection.inputStream.bufferedReader().readText().let { json ->
+                            // Proste parsowanie JSON: znajdź wszystkie "id": "..." w tablicy data
+                            val modelIds = mutableListOf<String>()
+                            val regex = Regex("\"id\"\\s*:\\s*\"([^\"]+)\"")
+                            regex.findAll(json).forEach {
+                                modelIds.add(it.groupValues[1])
+                            }
+                            modelIds
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                System.err.println("Nie udało się pobrać modeli: ${e.message ?: e.javaClass.simpleName}")
+                emptyList()
+            }
+        }
     }
 
     suspend fun stream(

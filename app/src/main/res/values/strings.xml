@@ -155,4 +155,10 @@
     <string name="context_limit_title">Limit kontekstu sesji</string>
     <string name="context_limit_desc">Maksymalny rozmiar kontekstu w tysiącach znaków (przybliżenie tokenów) wysyłanego do LLM. 0 = bez limitu.</string>
     <string name="context_limit_label">Limit (tyś. znaków)</string>
+
+    <!-- Wybór modelu -->
+    <string name="model_custom">Własny model...</string>
+    <string name="model_custom_label">Własny model</string>
+    <string name="model_custom_placeholder">np. claude-3-haiku-20240307</string>
+    <string name="save">Zapisz</string>
 </resources>

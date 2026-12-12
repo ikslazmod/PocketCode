@@ -2,22 +2,27 @@ package com.pocketagent.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pocketagent.agent.PiAiLlmClient
 import com.pocketagent.domain.model.LlmProvider
+import com.pocketagent.domain.repo.LlmClient
 import com.pocketagent.domain.repo.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    private val llmClient: LlmClient
 ) : ViewModel() {
 
-    private val _provider = MutableStateFlow(LlmProvider.ANTHROPIC)
-    val provider: StateFlow<LlmProvider> = _provider.asStateFlow()
+    private val _provider = MutableStateFlow<LlmProvider?>(null)
+    val provider: StateFlow<LlmProvider?> = _provider.asStateFlow()
 
     private val _apiKey = MutableStateFlow("")
     val apiKey: StateFlow<String> = _apiKey.asStateFlow()
@@ -27,6 +32,12 @@ class SettingsViewModel @Inject constructor(
 
     private val _model = MutableStateFlow("")
     val model: StateFlow<String> = _model.asStateFlow()
+
+    private val _availableModels = MutableStateFlow(emptyList<String>())
+    val availableModels: StateFlow<List<String>> = _availableModels.asStateFlow()
+
+    private val _modelsLoading = MutableStateFlow(false)
+    val modelsLoading: StateFlow<Boolean> = _modelsLoading.asStateFlow()
 
     private val _themeMode = MutableStateFlow("system")
     val themeMode: StateFlow<String> = _themeMode.asStateFlow()
@@ -59,13 +70,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _githubToken.value = settings.getGithubToken()
             settings.observeHomeDisplayName().collect { _homeDisplayName.value = it }
-            settings.observeSelectedProvider().collect { p ->
-                _provider.value = p
-                val config = settings.getConfig(p)
-                _apiKey.value = config.apiKey
-                _baseUrl.value = config.baseUrl
-                _model.value = config.model
-            }
             settings.observeThemeMode().collect { _themeMode.value = it }
             settings.observeDynamicColor().collect { _dynamicColor.value = it }
             settings.observeBashEnabled().collect { _bashEnabled.value = it }
@@ -73,28 +77,63 @@ class SettingsViewModel @Inject constructor(
             settings.observeToolResultsCollapsed().collect { _toolResultsCollapsed.value = it }
             settings.observeAutoCompactThreshold().collect { _autoCompactThreshold.value = it }
             settings.observeContextLimitK().collect { _contextLimitK.value = it }
+
+            // Najpierw wczytaj zapisany dostawca z DataStore, a potem słuchaj zmian.
+            settings.observeSelectedProvider().first().also { savedProvider ->
+                _provider.value = savedProvider
+                loadConfigForProvider(savedProvider ?: LlmProvider.ANTHROPIC)
+                loadAvailableModels(savedProvider ?: LlmProvider.ANTHROPIC)
+            }
+            settings.observeSelectedProvider().collect { p ->
+                _provider.value = p
+                loadConfigForProvider(p ?: LlmProvider.ANTHROPIC)
+                loadAvailableModels(p ?: LlmProvider.ANTHROPIC)
+            }
         }
     }
 
-    fun selectProvider(p: LlmProvider) {
+    private fun loadConfigForProvider(provider: LlmProvider) {
         viewModelScope.launch {
-            settings.selectProvider(p)
-            val config = settings.getConfig(p)
+            val config = settings.getConfig(provider)
             _apiKey.value = config.apiKey
             _baseUrl.value = config.baseUrl
             _model.value = config.model
         }
     }
 
+    fun loadAvailableModels(provider: LlmProvider) {
+        viewModelScope.launch {
+            _modelsLoading.value = true
+            try {
+                val config = settings.getConfig(provider)
+                val models = llmClient.listAvailableModels(config)
+                _availableModels.value = models
+                // Jeśli bieżący model nie jest na liście, zachowaj go (może być niestandardowy)
+            } catch (e: Exception) {
+                _availableModels.value = emptyList()
+            } finally {
+                _modelsLoading.value = false
+            }
+        }
+    }
+
+    fun selectProvider(p: LlmProvider) {
+        viewModelScope.launch {
+            settings.selectProvider(p)
+            loadConfigForProvider(p)
+            loadAvailableModels(p)
+        }
+    }
+
     fun saveApiKey(value: String) {
         _apiKey.value = value
-        viewModelScope.launch { settings.saveApiKey(_provider.value, value) }
+        viewModelScope.launch { settings.saveApiKey(_provider.value ?: LlmProvider.ANTHROPIC, value) }
     }
 
     fun saveEndpointAndModel(baseUrl: String, model: String) {
         _baseUrl.value = baseUrl
         _model.value = model
-        viewModelScope.launch { settings.saveEndpoint(_provider.value, baseUrl, model) }
+        viewModelScope.launch { settings.saveEndpoint(_provider.value ?: LlmProvider.ANTHROPIC, baseUrl, model) }
     }
 
     fun setThemeMode(mode: String) {

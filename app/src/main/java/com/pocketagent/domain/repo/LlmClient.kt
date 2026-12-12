@@ -13,6 +13,9 @@ interface LlmClient {
     /** Składa [Models] z jednym skonfigurowanym dostawcą i rozwiązuje wybrany model. */
     suspend fun resolve(config: LlmConfig): Pair<Models, Model>
 
+    /** Pobiera listę dostępnych modeli dla danego dostawcy z jego endpointu /models. */
+    suspend fun listAvailableModels(config: LlmConfig): List<String>
+
     /** [StreamFn] dla pętli `pi-agent` (Etap 3). */
     fun streamFn(models: Models, config: LlmConfig, sessionId: String): StreamFn
 }

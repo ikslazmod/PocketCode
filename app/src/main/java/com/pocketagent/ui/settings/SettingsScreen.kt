@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -23,6 +24,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -75,9 +77,13 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
     val toolResultsCollapsed by viewModel.toolResultsCollapsed.collectAsStateWithLifecycle()
     val autoCompactThreshold by viewModel.autoCompactThreshold.collectAsStateWithLifecycle()
     val contextLimitK by viewModel.contextLimitK.collectAsStateWithLifecycle()
+    val availableModels by viewModel.availableModels.collectAsStateWithLifecycle()
+    val modelsLoading by viewModel.modelsLoading.collectAsStateWithLifecycle()
 
     var providerExpanded by remember { mutableStateOf(false) }
     var themeExpanded by remember { mutableStateOf(false) }
+    var modelExpanded by remember { mutableStateOf(false) }
+    var customModelInput by remember { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -106,7 +112,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
 
                 ExposedDropdownMenuBox(expanded = providerExpanded, onExpandedChange = { providerExpanded = it }) {
                     OutlinedTextField(
-                        value = provider.displayName,
+                        value = provider?.displayName ?: "",
                         onValueChange = {},
                         readOnly = true,
                         shape = RoundedCornerShape(12.dp),
@@ -155,20 +161,74 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}) {
                     onValueChange = { viewModel.saveEndpointAndModel(it, model) },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     shape = RoundedCornerShape(12.dp),
-                    placeholder = { Text(provider.defaultBaseUrl) },
+                    placeholder = { Text(provider?.defaultBaseUrl ?: "") },
                     singleLine = true
                 )
-                OutlinedTextField(
-                    value = model,
-                    onValueChange = { viewModel.saveEndpointAndModel(baseUrl, it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    placeholder = { Text(provider.defaultModel) },
-                    label = { Text(stringResource(R.string.model)) },
-                    singleLine = true
-                )
+                ExposedDropdownMenuBox(
+                    expanded = modelExpanded,
+                    onExpandedChange = { modelExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = model,
+                        onValueChange = { viewModel.saveEndpointAndModel(baseUrl, it) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        placeholder = { Text(provider?.defaultModel ?: "") },
+                        label = { Text(stringResource(R.string.model)) },
+                        singleLine = true,
+                        trailingIcon = {
+                            if (modelsLoading) {
+                                LinearProgressIndicator(modifier = Modifier.size(20.dp))
+                            } else {
+                                ExposedDropdownMenuDefaults.TrailingIcon(modelExpanded)
+                            }
+                        },
+                    )
+                    ExposedDropdownMenu(
+                        expanded = modelExpanded,
+                        onDismissRequest = { modelExpanded = false }
+                    ) {
+                        availableModels.forEach { m ->
+                            DropdownMenuItem(
+                                text = { Text(m) },
+                                onClick = {
+                                    viewModel.saveEndpointAndModel(baseUrl, m)
+                                    modelExpanded = false
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.model_custom)) },
+                            onClick = {
+                                modelExpanded = false
+                                customModelInput = model
+                            }
+                        )
+                    }
+                }
+                if (customModelInput.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = customModelInput,
+                        onValueChange = { customModelInput = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        placeholder = { Text(stringResource(R.string.model_custom_placeholder)) },
+                        label = { Text(stringResource(R.string.model_custom_label)) },
+                        singleLine = true
+                    )
+                    TextButton(
+                        onClick = {
+                            viewModel.saveEndpointAndModel(baseUrl, customModelInput)
+                            customModelInput = ""
+                        }
+                    ) {
+                        Text(stringResource(R.string.save))
+                    }
+                }
             }
 
             Spacer(Modifier.height(16.dp))
