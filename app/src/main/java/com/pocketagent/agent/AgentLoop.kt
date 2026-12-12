@@ -359,7 +359,7 @@ class AgentLoop @Inject constructor(
 
     companion object {
         const val MAX_ITERATIONS = 10
-        const val TOOL_RESULT_MAX_CHARS = 20_000
+        const val TOOL_RESULT_MAX_CHARS = 2_000
     }
 }
 
