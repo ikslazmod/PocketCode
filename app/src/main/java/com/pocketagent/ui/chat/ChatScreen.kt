@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -269,7 +270,7 @@ private fun MessageBubble(message: UiMessage, viewModel: ChatViewModel) {
         // Assistant/tool: Markdown render + przyciski akcji pod odpowiedzią agenta.
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             for (segment in parseMarkdown(message.content)) {
                 renderMarkdownSegment(segment)
@@ -320,11 +321,18 @@ private fun renderMarkdownSegment(segment: MarkdownSegment) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "\u2022",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (segment.checked != null) {
+                    Checkbox(
+                        checked = segment.checked == true,
+                        onCheckedChange = null
+                    )
+                } else {
+                    Text(
+                        text = "\u2022",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 renderInlineRow(
                     segment.inlines,
                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -388,7 +396,7 @@ private fun renderMarkdownSegment(segment: MarkdownSegment) {
             )
         }
         is MarkdownSegment.BlankLine -> {
-            Spacer(modifier = Modifier.height(4.dp))
+            // Puste linie nie dodają widocznej przerwy — odstępy reguluje Column
         }
     }
 }

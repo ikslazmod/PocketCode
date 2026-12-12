@@ -24,7 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 sealed interface MarkdownSegment {
     data class Paragraph(val inlines: List<Inline>) : MarkdownSegment
     data class Heading(val level: Int, val inlines: List<Inline>) : MarkdownSegment
-    data class ListItem(val inlines: List<Inline>) : MarkdownSegment
+    data class ListItem(val inlines: List<Inline>, val checked: Boolean? = null) : MarkdownSegment
     data class CodeBlock(val code: String, val lang: String?) : MarkdownSegment
     data class Table(val headers: List<String>, val rows: List<List<String>>) : MarkdownSegment
     object HorizontalRule : MarkdownSegment
@@ -104,12 +104,21 @@ fun parseMarkdown(content: String): List<MarkdownSegment> {
             continue
         }
 
-        // List point - lub *
+        // List point - lub *, opcjonalnie z checkboxem: - [ ] tekst lub - [x] tekst
         val listRegex = Regex("^[-*]\\s+(.*)$")
         val listMatch = listRegex.find(trimmed)
         if (listMatch != null) {
             val text = listMatch.groupValues[1]
-            segments += MarkdownSegment.ListItem(parseInline(text))
+            var checked: Boolean? = null
+            var textForInline = text
+            // Wykryj checkbox na początku: [ ] lub [x] — jeśli jest, usuń prefix z tekstu
+            val checkboxRegex = Regex("^\\[( |x)\\]\\s+(.*)$")
+            val checkboxMatch = checkboxRegex.find(text)
+            if (checkboxMatch != null) {
+                checked = checkboxMatch.groupValues[1] == "x"
+                textForInline = checkboxMatch.groupValues[2]
+            }
+            segments += MarkdownSegment.ListItem(parseInline(textForInline), checked)
             i++
             continue
         }
