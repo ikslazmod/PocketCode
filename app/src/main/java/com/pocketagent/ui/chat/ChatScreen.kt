@@ -74,6 +74,7 @@ fun ChatScreen(
     val isRunning by viewModel.isRunning.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val modelName by settingsViewModel.model.collectAsStateWithLifecycle()
+    val toolResultsCollapsed by settingsViewModel.toolResultsCollapsed.collectAsStateWithLifecycle()
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
@@ -99,7 +100,7 @@ fun ChatScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(all, key = { it.id }, contentType = { "message" }) { message ->
-                MessageBubble(message, viewModel)
+                MessageBubble(message, viewModel, toolResultsCollapsed)
             }
         }
         if (error != null) {
@@ -242,7 +243,7 @@ private fun ActionButtons(message: UiMessage, viewModel: ChatViewModel, context:
 }
 
 @Composable
-private fun MessageBubble(message: UiMessage, viewModel: ChatViewModel) {
+private fun MessageBubble(message: UiMessage, viewModel: ChatViewModel, toolResultsCollapsed: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val isUser = message.role == "user"
     val isTool = message.role == "tool"
@@ -264,6 +265,48 @@ private fun MessageBubble(message: UiMessage, viewModel: ChatViewModel) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant
                 )
+            }
+        }
+    } else if (isTool && toolResultsCollapsed && message.content.isNotEmpty()) {
+        // Wynik narzędzia zwinięty domyślnie — rozwijany po kliknięciu.
+        var expanded by remember(message.id) { mutableStateOf(false) }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.ArrowDropDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+                Text(
+                    text = message.toolCalls.firstOrNull() ?: stringResource(R.string.tool_result),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (!expanded) {
+                    TextButton(onClick = { expanded = true }) {
+                        Text(stringResource(R.string.tool_result_expand))
+                    }
+                } else {
+                    TextButton(onClick = { expanded = false }) {
+                        Text(stringResource(R.string.tool_result_collapse))
+                    }
+                }
+            }
+            if (expanded) {
+                Divider()
+                Text(
+                    text = message.content,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+                Divider()
             }
         }
     } else if (message.content.isNotEmpty()) {

@@ -145,4 +145,9 @@
     <string name="auto_compact_threshold_title">Auto-kompaktowanie sesji</string>
     <string name="auto_compact_threshold_desc">Procent zapełnienia kontekstu przy którym następuje automatyczne skrócenie starszych wiadomości. 0 = wyłączone.</string>
     <string name="auto_compact_threshold_label">Próg (%)</string>
+
+    <!-- Wyniki narzędzi w czacie (zwijane) -->
+    <string name="tool_result">Wynik narzędzia</string>
+    <string name="tool_result_expand">Rozwiń</string>
+    <string name="tool_result_collapse">Zwiń</string>
 </resources>
