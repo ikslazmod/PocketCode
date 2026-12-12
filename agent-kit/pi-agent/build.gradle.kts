@@ -1,0 +1,29 @@
+plugins {
+    `maven-publish`
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kmp.library)
+}
+
+kotlin {
+    android {
+        namespace = "io.github.sadami3066.sora.sdk.agent"
+        compileSdk = 36
+        minSdk = 26
+        withHostTest {}
+    }
+
+    jvm()
+    jvmToolchain(17)
+
+    sourceSets {
+        commonMain.dependencies {
+            api(project(":agent-kit:pi-ai"))
+        }
+
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+    }
+}
+

@@ -8,4 +8,8 @@ data class Project(
     val agentMd: String?,
     val createdAt: Long,
     val lastActiveAt: Long
-)
+) {
+    companion object {
+        const val DEFAULT_PROJECT_NAME = "Nowy projekt"
+    }
+}

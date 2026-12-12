@@ -7,6 +7,7 @@ import com.pocketagent.data.local.entity.SessionEntity
 import com.pocketagent.domain.model.Message
 import com.pocketagent.domain.model.MessageRole
 import com.pocketagent.domain.repo.ChatRepository
+import com.pocketagent.domain.repo.Session
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
@@ -19,21 +20,41 @@ class ChatRepositoryImpl @Inject constructor(
     private val messageDao: MessageDao
 ) : ChatRepository {
 
-    override fun sessionIdFor(projectId: String) = "session-$projectId"
+    override suspend fun sessionIdFor(projectId: String): String? {
+        return sessionDao.getLatestByProject(projectId)?.id
+    }
 
-    override suspend fun getOrCreateSessionId(projectId: String): String {
-        val existing = sessionDao.getLatestByProject(projectId)
-        if (existing != null) return existing.id
-        val id = sessionIdFor(projectId)
+    override suspend fun getSessions(projectId: String): List<Session> {
+        return sessionDao.getByProject(projectId).map { entity ->
+            Session(entity.id, entity.projectId, entity.title, entity.createdAt)
+        }
+    }
+
+    override suspend fun createSession(projectId: String, title: String): String {
+        val id = UUID.randomUUID().toString()
         sessionDao.insert(
             SessionEntity(
                 id = id,
                 projectId = projectId,
-                title = "Sesja główna",
+                title = title,
                 createdAt = System.currentTimeMillis()
             )
         )
         return id
+    }
+
+    override suspend fun deleteSession(sessionId: String) {
+        messageDao.deleteBySession(sessionId)
+        val session = sessionDao.getById(sessionId)
+        if (session != null) {
+            sessionDao.delete(session)
+        }
+    }
+
+    override suspend fun getOrCreateSessionId(projectId: String): String {
+        val existing = sessionDao.getLatestByProject(projectId)
+        if (existing != null) return existing.id
+        return createSession(projectId, "Sesja główna")
     }
 
     override fun observeMessages(sessionId: String): Flow<List<Message>> =

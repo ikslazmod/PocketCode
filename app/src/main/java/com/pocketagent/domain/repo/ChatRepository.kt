@@ -5,10 +5,19 @@ import com.pocketagent.domain.model.MessageRole
 import kotlinx.coroutines.flow.Flow
 
 interface ChatRepository {
-    /** Deterministyczny identyfikator sesji głównej projektu (F-24: wznawianie po restarcie). */
-    fun sessionIdFor(projectId: String): String
+    /** Identyfikator najnowszej sesji projektu (null jeśli brak sesji). */
+    suspend fun sessionIdFor(projectId: String): String?
 
-    /** Tworzy sesję dla projektu, jeśli nie istnieje; zwraca jej id. */
+    /** Wszystkie sesje projektu (nowsze pierwsze). */
+    suspend fun getSessions(projectId: String): List<Session>
+
+    /** Tworzy nową sesję dla projektu i zwraca jej id. */
+    suspend fun createSession(projectId: String, title: String): String
+
+    /** Usuwa sesję i jej wiadomości. */
+    suspend fun deleteSession(sessionId: String)
+
+    /** Zwraca istniejącą sesję lub tworzy nową (wsteczna kompatybilność). */
     suspend fun getOrCreateSessionId(projectId: String): String
 
     fun observeMessages(sessionId: String): Flow<List<Message>>
@@ -24,3 +33,10 @@ interface ChatRepository {
         tokensUsed: Int? = null
     ): Message
 }
+
+data class Session(
+    val id: String,
+    val projectId: String,
+    val title: String,
+    val createdAt: Long
+)

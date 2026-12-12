@@ -7,6 +7,27 @@
     <string name="cancel">Anuluj</string>
     <string name="ok">OK</string>
 
+    <!-- Ekran startowy -->
+    <string name="home_greeting">Cześć, %1$s!</string>
+    <string name="home_prompt_hint">Co dziś zbudujemy?</string>
+    <string name="home_recent">Ostatnie projekty</string>
+    <string name="home_recent_empty">Utwórz projekt, a pojawi się on tutaj</string>
+    <string name="cd_voice_input">Wprowadzanie głosowe</string>
+    <string name="cd_expand_recent">Rozwiń ostatnie projekty</string>
+    <string name="cd_collapse_recent">Zwiń ostatnie projekty</string>
+    <string name="home_suggestion_game">Prosta gra w Kotlinie</string>
+    <string name="home_suggestion_script">Skrypt w Pythonie do CSV</string>
+    <string name="home_suggestion_fix">Pomoc z błędem w kodzie</string>
+    <string name="home_suggestion_website">Strona internetowa</string>
+    <string name="home_prompt_game">Utwórz prostą grę w Kotlinie</string>
+    <string name="home_prompt_script">Napisz skrypt w Pythonie do analizy pliku CSV</string>
+    <string name="home_prompt_website">Utwórz stronę internetową</string>
+    <string name="home_prompt_fix">Pomóż mi naprawić błąd w kodzie</string>
+    <string name="cd_menu">Menu</string>
+    <string name="cd_toggle_theme">Przełącz motyw jasny lub ciemny</string>
+    <string name="nav_home">Ekran główny</string>
+    <string name="nav_projects">Projekty</string>
+
     <!-- Projekty -->
     <string name="projects_title">PocketCode</string>
     <string name="projects_empty_title">Brak projektów</string>
@@ -20,6 +41,8 @@
 
     <!-- Sheet nowego projektu -->
     <string name="project_name">Nazwa projektu</string>
+    <string name="project_name_empty">Wpisz nazwę projektu</string>
+    <string name="project_name_invalid">Nazwa zawiera niedozwolone znaki</string>
     <string name="create_empty_project">Utwórz pusty projekt</string>
     <string name="demo_workspace">Demo Workspace</string>
     <string name="demo_workspace_desc">Projekt demo z README.md, Main.kt i build.gradle.kts oraz git init.</string>
@@ -37,7 +60,7 @@
     <string name="retry">Spróbuj ponownie</string>
 
     <!-- Czat -->
-    <string name="chat_input_hint">Napisz do agenta…</string>
+    <string name="chat_input_hint">Napisz do agenta</string>
     <string name="send">Wyślij</string>
     <string name="stop">Stop</string>
     <string name="tab_chat">Czat</string>
@@ -53,6 +76,7 @@
     <string name="model">Model</string>
     <string name="appearance">Wygląd</string>
     <string name="theme">Motyw</string>
+    <string name="theme_dark_mode">Tryb ciemny</string>
     <string name="theme_system">Systemowy</string>
     <string name="theme_light">Jasny</string>
     <string name="theme_dark">Ciemny</string>
@@ -65,6 +89,11 @@
     <string name="github_token_placeholder">ghp_…</string>
     <string name="github_token_desc">Personal access token z zakresem repo. Szyfrowany w Keystore, używany do push.</string>
     <string name="github_token_remove">Usuń token</string>
+
+    <!-- Agent: narzędzie bash -->
+    <string name="agent_section">Agent</string>
+    <string name="bash_title">Narzędzie bash dla agenta</string>
+    <string name="bash_desc">Wyłączone domyślnie. Po włączeniu agent może wykonywać polecenia shella w katalogu projektu, każde w osobnym procesie z limitem czasu. Bez dodatkowych pytań przy każdej komendzie.</string>
 
     <!-- Git -->
     <string name="git_branch">Git: %1$s</string>
@@ -82,11 +111,54 @@
     <string name="remote_url_placeholder">https://github.com/użytkownik/repo.git</string>
     <string name="remote_save">Zapisz remote</string>
     <string name="remote_edit">Edytuj adres remote</string>
+    <string name="git_refresh">Odśwież</string>
+    <string name="git_pull">Pobierz zmiany</string>
+    <string name="snackbar_pulled">Pobrano zmiany z repozytorium</string>
+    <string name="snackbar_up_to_date">Repozytorium jest aktualne</string>
+    <string name="git_changes">Zmiany</string>
+    <string name="project_files">Pliki projektu</string>
+    <string name="files_empty">Brak plików w projekcie</string>
+    <string name="files_back">Wróć do plików</string>
+    <string name="file_save">Zapisz plik</string>
+    <string name="file_open">Otwórz plik w edytorze</string>
+    <string name="snackbar_file_saved">Zapisano plik</string>
 
     <!-- Terminal -->
     <string name="cd_new_terminal_session">Nowa sesja terminala</string>
     <string name="terminal_empty_no_sessions">Brak sesji terminala.\nDotknij +, aby rozpocząć.</string>
     <string name="terminal_empty_ready">Sesja gotowa. Wpisz polecenie.</string>
-    <string name="terminal_input_hint">polecenie…</string>
+    <string name="terminal_input_hint">polecenie</string>
     <string name="cd_send_command">Wyślij polecenie</string>
+    <string name="offline_banner">Tryb offline, edycja i terminal działają lokalnie</string>
+
+    <!-- Czyt -->
+    <string name="cd_copy">Kopiuj</string>
+    <string name="cd_share">Udostępnij</string>
+    <string name="cd_resend">Ponów</string>
+    <string name="share">Udostępnij</string>
+
+    <!-- Wyniki narzędzi w kontekście LLM -->
+    <string name="tool_results_context_title">Uwzględniaj wyniki narzędzi w kontekście LLM</string>
+    <string name="tool_results_context_desc">Włączone = wyniki narzędzi (read_file, list_dir, grep) są ponownie wysyłane do LLM przy każdej turze. Wyłączone = oszczędność tokenów, ale LLM nie widzi poprzednich wyników narzędzi.</string>
+    <string name="tool_results_collapsed_title">Zwijaj wyniki narzędzi w czacie</string>
+    <string name="tool_results_collapsed_desc">Włączone = wyniki narzędzi (np. read_file, list_dir) są domyślnie zwinięte; rozwiń je ręcznie, by zobaczyć treść.</string>
+    <string name="auto_compact_threshold_title">Auto-kompaktowanie sesji</string>
+    <string name="auto_compact_threshold_desc">Procent zapełnienia kontekstu przy którym następuje automatyczne skrócenie starszych wiadomości. 0 = wyłączone.</string>
+    <string name="auto_compact_threshold_label">Próg (%)</string>
+
+    <!-- Wyniki narzędzi w czacie (zwijane) -->
+    <string name="tool_result">Wynik narzędzia</string>
+    <string name="tool_result_expand">Rozwiń</string>
+    <string name="tool_result_collapse">Zwiń</string>
+
+    <!-- Limit kontekstu sesji -->
+    <string name="context_limit_title">Limit kontekstu sesji</string>
+    <string name="context_limit_desc">Maksymalny rozmiar kontekstu w tysiącach znaków (przybliżenie tokenów) wysyłanego do LLM. 0 = bez limitu.</string>
+    <string name="context_limit_label">Limit (tyś. znaków)</string>
+
+    <!-- Wybór modelu -->
+    <string name="model_custom">Własny model...</string>
+    <string name="model_custom_label">Własny model</string>
+    <string name="model_custom_placeholder">np. claude-3-haiku-20240307</string>
+    <string name="save">Zapisz</string>
 </resources>

@@ -13,9 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.hilt.navigation.compose.HiltViewModel
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.hilt.navigation.compose.registerForComponentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pocketagent.ui.settings.SettingsViewModel
 import com.pocketagent.ui.theme.PocketAgentTheme
@@ -26,7 +24,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        registerForComponentActivity(this)
         setContent {
             val themeViewModel: SettingsViewModel = hiltViewModel()
             val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()

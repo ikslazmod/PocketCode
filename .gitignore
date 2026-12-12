@@ -1,5 +1,6 @@
 build/
 .gradle/
+app/.cxx/
 local.properties
 *.iml
 .idea/
@@ -8,3 +9,7 @@ captures/
 # Dokumenty robocze (lokalne) — w repo tylko README.md
 *.md
 !README.md
+
+# Vendored SuperPI-KotlinSDK (MIT) — treść zewnętrzna, w tym dokumentacja
+!agent-kit/**/*.md
+!agent-kit/LICENSE

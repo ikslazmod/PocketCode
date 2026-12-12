@@ -10,17 +10,23 @@ plugins {
 
 android {
     namespace = "com.pocketagent"
-    compileSdk = 35
+    compileSdk = 36
+    ndkVersion = "27.2.13676358"
 
     defaultConfig {
         applicationId = "com.pocketagent"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    externalNativeBuild {
+        cmake { path("src/main/cpp/CMakeLists.txt") }
     }
 
     buildTypes {
@@ -34,13 +40,18 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures {
         compose = true
         buildConfig = true
     }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -63,10 +74,12 @@ dependencies {
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
+    ksp(libs.kotlin.metadata.jvm)
 
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
+    ksp(libs.kotlin.metadata.jvm)
 
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
@@ -81,6 +94,8 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.encrypted.shared.preferences)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+
+    implementation(project(":agent-kit:pi-coding-agent"))
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

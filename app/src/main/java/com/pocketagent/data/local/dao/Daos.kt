@@ -6,7 +6,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
-import com.pocketagent.data.local.entity.MemoryEntity
 import com.pocketagent.data.local.entity.MessageEntity
 import com.pocketagent.data.local.entity.ProjectEntity
 import com.pocketagent.data.local.entity.SessionEntity
@@ -44,6 +43,12 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE projectId = :projectId ORDER BY createdAt DESC")
     fun observeByProject(projectId: String): Flow<List<SessionEntity>>
 
+    @Query("SELECT * FROM sessions WHERE projectId = :projectId ORDER BY createdAt DESC")
+    suspend fun getByProject(projectId: String): List<SessionEntity>
+
+    @Query("SELECT * FROM sessions WHERE id = :id")
+    suspend fun getById(id: String): SessionEntity?
+
     @Query("SELECT * FROM sessions WHERE projectId = :projectId ORDER BY createdAt DESC LIMIT 1")
     suspend fun getLatestByProject(projectId: String): SessionEntity?
 
@@ -72,14 +77,4 @@ interface MessageDao {
     suspend fun deleteBySession(sessionId: String)
 }
 
-@Dao
-interface MemoryDao {
-    @Query("SELECT * FROM memory_entries WHERE projectId = :projectId ORDER BY updatedAt DESC")
-    fun observeByProject(projectId: String): Flow<List<MemoryEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(entry: MemoryEntity)
-
-    @Delete
-    suspend fun delete(entry: MemoryEntity)
-}

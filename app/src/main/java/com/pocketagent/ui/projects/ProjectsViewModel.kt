@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.pocketagent.data.local.SecurePrefs
 import com.pocketagent.domain.model.GitHubRepo
 import com.pocketagent.domain.model.Project
+import com.pocketagent.domain.repo.ChatRepository
 import com.pocketagent.domain.repo.GitHubRepository
 import com.pocketagent.domain.repo.GitRepository
 import com.pocketagent.domain.repo.ProjectRepository
@@ -25,6 +26,7 @@ class ProjectsViewModel @Inject constructor(
     private val repository: ProjectRepository,
     private val gitRepository: GitRepository,
     private val gitHubRepository: GitHubRepository,
+    private val chatRepository: ChatRepository,
     private val securePrefs: SecurePrefs
 ) : ViewModel() {
 
@@ -50,19 +52,20 @@ class ProjectsViewModel @Inject constructor(
 
     fun createProject(name: String, onCreated: ((String) -> Unit)? = null) {
         viewModelScope.launch {
-            val project = repository.createProject(name.ifBlank { "Nowy projekt" })
+            val project = repository.createProjectWithDir(name.ifBlank { Project.DEFAULT_PROJECT_NAME })
             onCreated?.invoke(project.id) ?: _events.emit(ProjectsEvent.OpenProject(project.id))
         }
     }
 
+    /** Zwraca bieżącą sesję projektu lub tworzy nową. */
+    suspend fun getOrCreateSessionForProject(projectId: String): String {
+        return chatRepository.sessionIdFor(projectId)
+            ?: chatRepository.createSession(projectId, "Sesja")
+    }
+
     fun createDemoProject(onCreated: (String) -> Unit) {
         viewModelScope.launch {
-            val project = repository.createProject("Demo Workspace")
-            // F-54: pliki demo w sandboxie projektu
-            val dir = File(project.localPath)
-            File(dir, "README.md").writeText("# Demo Workspace\n\nProjekt demo PocketCode.\n")
-            File(dir, "Main.kt").writeText("fun main() {\n    println(\"Hello from PocketCode\")\n}\n")
-            File(dir, "build.gradle.kts").writeText("plugins { kotlin(\"jvm\") }\n")
+            val project = repository.createDemoProject("Demo Workspace")
             onCreated(project.id)
         }
     }
